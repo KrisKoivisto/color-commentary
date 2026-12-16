@@ -1,0 +1,490 @@
+// Receipts · Color Commentary. v1 · Dec 16, 2026 · CURRENT
+// Search everything said on the show, play the exact moment clean on air, build reels.
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+
+  const PRESETS = ["on record", "guarantee", "mark my words", "bust", "overrated", "trash", "never", "lock it in", "i'm telling you", "calling it"];
+  const REELS = {
+    scoot: {
+      name: "Scoot receipts",
+      bites: [
+        { id: "R7eawBtaGCw", start: 236, end: 246 },
+        { id: "1gRmwwtL37I", start: 2966, end: 2984 },
+        { id: "A160-IYVQzI", start: 133, end: 152 },
+        { id: "A160-IYVQzI", start: 2592, end: 2617 },
+        { id: "EoxyhfvFe6A", start: 3182, end: 3215 },
+        { id: "EoxyhfvFe6A", start: 3328, end: 3339 },
+        { id: "oo4JY9qjCbc", start: 1141, end: 1151 },
+        { id: "u1orzaXQx3U", start: 2864, end: 2874 },
+        { id: "3wmFlQ7NQSA", start: 488, end: 519 },
+        { id: "3wmFlQ7NQSA", start: 599, end: 613 },
+        { id: "iXutog3T5zo", start: 1320, end: 1348 },
+        { id: "FMAyACAHWqc", start: 2810, end: 2818 },
+        { id: "XUAMMrGY4Y8", start: 3310, end: 3335 },
+      ],
+    },
+  };
+
+  const state = {
+    mode: "receipts",
+    videos: [],
+    byId: new Map(),
+    terms: [],
+    hits: [],
+    episodes: [],
+    sort: "new",
+    shown: 50,
+    yt: [],
+    reel: load("receipts.reel", []),
+    queue: null,
+    qi: 0,
+    item: null,
+    clipIn: null,
+    clipOut: null,
+  };
+
+  // ---------- helpers ----------
+  function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function norm(s) { return s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function ts(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+  }
+  function toDate(d) { return new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)); }
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function fmtDate(d) { const x = toDate(d); return MONTHS[x.getMonth()] + " " + x.getDate() + ", " + x.getFullYear(); }
+  function ago(d) {
+    const days = Math.floor((Date.now() - toDate(d).getTime()) / 86400000);
+    if (days < 1) return "today";
+    if (days < 60) return days + (days === 1 ? " day ago" : " days ago");
+    if (days < 730) return Math.floor(days / 30.44) + " months ago";
+    return Math.floor(days / 365.25) + " years ago";
+  }
+  function highlight(text, words) {
+    if (!words.length) return esc(text);
+    const re = new RegExp("\\b(" + words.map(escRe).join("|") + ")", "gi");
+    let out = "", last = 0, m;
+    while ((m = re.exec(text))) {
+      out += esc(text.slice(last, m.index)) + "<mark>" + esc(m[0]) + "</mark>";
+      last = m.index + m[0].length;
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    return out + esc(text.slice(last));
+  }
+  function words() { return state.terms.flatMap((t) => t.split(" ")).filter((w) => w.length > 1); }
+  let toastTimer;
+  function toast(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 1800);
+  }
+  function lineAt(v, sec) {
+    let lo = 0, hi = v.l.length - 1, ans = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (v.l[mid][0] <= sec) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+    return ans;
+  }
+  function quoteRange(v, start, end) {
+    const out = [];
+    for (const [s, t] of v.l) { if (s >= start && s < end) out.push(t); }
+    return out.join(" ");
+  }
+
+  // ---------- data ----------
+  const ready = fetch("data/transcripts.json")
+    .then((r) => r.json())
+    .then((data) => {
+      state.videos = data.videos;
+      let secs = 0, oldest = "99999999", newest = "0";
+      for (const v of data.videos) {
+        v.n = v.l.map((x) => norm(x[1]));
+        v.nt = norm(v.t + " " + (v.desc || ""));
+        state.byId.set(v.id, v);
+        secs += v.s;
+        if (v.d < oldest) oldest = v.d;
+        if (v.d > newest) newest = v.d;
+      }
+      $("#meta").textContent = data.videos.length + " videos · " + Math.round(secs / 3600) + " hours of tape · " + fmtDate(oldest) + " to " + fmtDate(newest);
+    })
+    .catch(() => { $("#meta").textContent = "Couldn't load the episodes. Refresh to try again."; });
+
+  // ---------- search: our show ----------
+  function parse(q) {
+    q = q.trim();
+    const quoted = /^".+"$/.test(q);
+    const n = norm(quoted ? q.slice(1, -1) : q);
+    if (!n) return { terms: [], phrase: false };
+    return quoted ? { terms: [n], phrase: true } : { terms: n.split(" "), phrase: false };
+  }
+
+  function searchShow(q) {
+    const { terms, phrase } = parse(q);
+    state.terms = terms;
+    state.hits = [];
+    state.episodes = [];
+    if (!terms.length) return;
+    const res = terms.map((t) => new RegExp("(^| )" + escRe(t)));
+    const span = phrase || terms.length === 1 ? 3 : 6;
+    for (const v of state.videos) {
+      if (res.every((r) => r.test(v.nt))) state.episodes.push(v);
+      let lastSec = -1e9;
+      for (let i = 0; i < v.n.length; i++) {
+        const sec = v.l[i][0];
+        if (sec < lastSec + 25) continue;
+        const line = v.n[i];
+        if (phrase) {
+          const first = terms[0].split(" ")[0];
+          if (!new RegExp("(^| )" + escRe(first)).test(line)) continue;
+          if (!res[0].test(v.n.slice(i, i + span).join(" "))) continue;
+        } else {
+          if (!res.some((r) => r.test(line))) continue;
+          if (terms.length > 1 && !res.every((r) => r.test(v.n.slice(i, i + span).join(" ")))) continue;
+        }
+        state.hits.push({ v, i, sec });
+        lastSec = sec;
+      }
+    }
+  }
+
+  function sortedHits() {
+    const h = state.hits.slice();
+    h.sort((a, b) => (state.sort === "old" ? a.v.d.localeCompare(b.v.d) || a.sec - b.sec : b.v.d.localeCompare(a.v.d) || a.sec - b.sec));
+    return h;
+  }
+
+  function renderShow() {
+    const box = $("#results");
+    if (!state.terms.length) { box.innerHTML = ""; return; }
+    const hits = sortedHits();
+    state.view = hits;
+    const eps = new Set(hits.map((h) => h.v.id)).size;
+    let html = '<div class="res-head"><div class="count"><span>' + hits.length + "</span> " + (hits.length === 1 ? "receipt" : "receipts") + " in <span>" + eps + "</span> " + (eps === 1 ? "video" : "videos") + "</div>";
+    html += '<div class="sorter"><button data-sort="new" class="' + (state.sort === "new" ? "on" : "") + '">Newest</button><button data-sort="old" class="' + (state.sort === "old" ? "on" : "") + '">First time</button></div></div>';
+    if (state.episodes.length) {
+      html += '<div class="eps">' + state.episodes.slice(0, 8).map((v) => '<a class="ep-chip" href="https://youtu.be/' + v.id + '" target="_blank" rel="noopener"><b>' + fmtDate(v.d) + "</b>" + esc(v.t) + "</a>").join("") + "</div>";
+    }
+    if (!hits.length) html += '<div class="empty">No receipts for that. Try fewer words, or one name.</div>';
+    const w = words();
+    hits.slice(0, state.shown).forEach((h, k) => {
+      const v = h.v;
+      const snippet = v.l.slice(Math.max(0, h.i - 1), h.i + 4).map((x) => x[1]).join(" ");
+      html += '<div class="hit"><div class="date">' + fmtDate(v.d) + "<small>" + ago(v.d) + "</small></div>";
+      html += '<div><div class="ttl">' + (v.short ? '<span class="short">SHORT</span>' : "") + esc(v.t) + '</div><div class="quote">' + highlight(snippet, w) + "</div></div>";
+      html += '<div class="acts"><button class="btn y" data-play="' + k + '">Play <span class="ts">' + ts(h.sec) + '</span></button><button class="btn" data-add="' + k + '">+ Reel</button><a class="btn ghost" href="https://youtu.be/' + v.id + "?t=" + Math.max(0, h.sec - 2) + '" target="_blank" rel="noopener">YouTube</a></div></div>';
+    });
+    if (hits.length > state.shown) html += '<button class="btn more" data-more="1">Show ' + Math.min(50, hits.length - state.shown) + " more</button>";
+    box.innerHTML = html;
+  }
+
+  // ---------- search: YouTube ----------
+  function parseYouTube(q) {
+    const m = q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/) || (/^[\w-]{11}$/.test(q.trim()) ? [0, q.trim()] : null);
+    if (!m) return null;
+    let start = 0;
+    const t = q.match(/[?&](?:t|start)=(\d+h)?(\d+m)?(\d+)?s?/);
+    if (t) start = (parseInt(t[1]) || 0) * 3600 + (parseInt(t[2]) || 0) * 60 + (parseInt(t[3]) || 0);
+    return { id: m[1], start };
+  }
+
+  async function searchYT(q) {
+    const box = $("#results");
+    const link = parseYouTube(q);
+    if (link) { box.innerHTML = ""; openYT({ id: link.id, title: "", channel: "" }, link.start); return; }
+    box.innerHTML = '<div class="empty">Searching YouTube...</div>';
+    try {
+      const r = await fetch("/api/yt?q=" + encodeURIComponent(q));
+      const j = await r.json();
+      state.yt = j.results || [];
+    } catch (e) { state.yt = []; }
+    if (!state.yt.length) { box.innerHTML = '<div class="empty">Nothing came back. Try different words, or paste a YouTube link.</div>'; return; }
+    box.innerHTML = '<div class="res-head"><div class="count"><span>' + state.yt.length + "</span> clips</div></div><div class=\"grid\">" +
+      state.yt.map((v, k) => '<button class="card" data-yt="' + k + '"><div class="thumb" style="background-image:url(' + v.thumb + ')">' + (v.length ? '<span class="len">' + esc(v.length) + "</span>" : "") + '</div><div class="info"><b>' + esc(v.title) + "</b><small>" + esc(v.channel) + (v.published ? " · " + esc(v.published) : "") + (v.views ? " · " + esc(v.views) : "") + "</small></div></button>").join("") + "</div>";
+  }
+
+  // ---------- run a search ----------
+  function run(push) {
+    const q = $("#q").value;
+    $("#hero").classList.toggle("compact", !!q.trim());
+    if (push !== false) {
+      const u = new URL(location.href);
+      if (q.trim()) u.searchParams.set("q", q); else u.searchParams.delete("q");
+      if (state.mode === "yt") u.searchParams.set("m", "yt"); else u.searchParams.delete("m");
+      history.replaceState(null, "", u);
+    }
+    if (!q.trim()) { $("#results").innerHTML = ""; return; }
+    if (state.mode === "yt") { searchYT(q); return; }
+    state.shown = 50;
+    ready.then(() => { searchShow(q); renderShow(); });
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll(".modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+    $("#headline").textContent = mode === "yt" ? "Pull up any clip." : "Pull up the receipts.";
+    $("#q").placeholder = mode === "yt" ? "Search YouTube, or paste a link" : "Search everything we've ever said";
+    renderChips();
+    run();
+    $("#q").focus();
+  }
+
+  function renderChips() {
+    const box = $("#chips");
+    if (state.mode === "yt") { box.innerHTML = ""; return; }
+    box.innerHTML = '<span class="chip-label">Cold takes</span>' + PRESETS.map((p) => '<button class="chip" data-q="' + esc(p) + '">' + esc(p) + "</button>").join("") +
+      Object.keys(REELS).map((k) => '<button class="chip reel" data-reel="' + k + '">Play ' + esc(REELS[k].name) + " (" + REELS[k].bites.length + ")</button>").join("");
+  }
+
+  // ---------- reel ----------
+  function renderTray() {
+    const n = state.reel.length;
+    $("#tray").classList.toggle("hidden", !n || state.trayHidden);
+    $("#trayTab").classList.toggle("hidden", !n || !state.trayHidden);
+    $("#trayCount").textContent = n + (n === 1 ? " clip" : " clips");
+    $("#trayTabCount").textContent = n;
+    $("#trayList").innerHTML = state.reel.map((b, k) => {
+      const v = state.byId.get(b.id);
+      const label = v ? fmtDate(v.d) : (b.channel || "YouTube");
+      const text = v && v.l.length ? quoteRange(v, b.start, b.end) || v.t : (b.title || b.id);
+      return "<li><b>" + (k + 1) + ". " + esc(label) + " · " + ts(b.start) + "</b><span>" + esc(text) + '</span><button data-rm="' + k + '" aria-label="Remove">x</button></li>';
+    }).join("");
+    save("receipts.reel", state.reel);
+  }
+  function addBite(b) {
+    state.reel.push(b);
+    state.trayHidden = false;
+    renderTray();
+    toast("Added to reel (" + state.reel.length + ")");
+  }
+
+  // ---------- on-air stage ----------
+  let player, playerReady, tick, idleTimer, stampTimer;
+  function ensurePlayer() {
+    if (playerReady) return playerReady;
+    playerReady = new Promise((resolve) => {
+      window.onYouTubeIframeAPIReady = () => {
+        player = new YT.Player("player", {
+          host: "https://www.youtube-nocookie.com",
+          playerVars: { controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, disablekb: 1, fs: 0, autoplay: 1, cc_load_policy: 0, origin: location.origin },
+          events: { onReady: () => resolve(player), onStateChange, onError },
+        });
+      };
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(s);
+    });
+    return playerReady;
+  }
+  const log = (window.__receiptsLog = []);
+  function onStateChange(e) {
+    log.push("state " + e.data + " @" + Math.round(performance.now()));
+    $("#playBtn").textContent = e.data === 1 ? "Pause" : "Play";
+    if (e.data === 1 || e.data === 3) {
+      $("#tapPlay").classList.add("hidden");
+      try { player.unloadModule("captions"); player.unloadModule("cc"); } catch (err) {}
+    }
+    if (e.data === 0 && state.queue) {
+      if (state.qi < state.queue.length - 1) next();
+      else $("#stageCount").textContent = "END OF REEL";
+    }
+  }
+  function onError(e) {
+    log.push("error " + e.data);
+    const it = state.item;
+    const url = "https://youtu.be/" + it.id + "?t=" + Math.floor(it.start || 0);
+    $("#blocked").innerHTML = (e.data === 101 || e.data === 150 ? "The owner blocks this video outside YouTube." : "This video won't play.") + '<br><a href="' + url + '" target="_blank" rel="noopener">Open it on YouTube</a>';
+    $("#blocked").classList.remove("hidden");
+  }
+
+  function openStage() {
+    const st = $("#stage");
+    st.classList.remove("hidden");
+    st.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+    wake();
+    clearInterval(tick);
+    tick = setInterval(update, 200);
+  }
+  function closeStage() {
+    $("#stage").classList.add("hidden");
+    $("#stage").setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+    clearInterval(tick);
+    state.queue = null;
+    hideStamp();
+    $("#tapPlay").classList.add("hidden");
+    if (player && player.stopVideo) player.stopVideo();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  function play(item) {
+    state.item = item;
+    state.clipIn = item.start || 0;
+    state.clipOut = item.end || null;
+    $("#blocked").classList.add("hidden");
+    hideStamp();
+    const v = state.byId.get(item.id);
+    $("#stage").classList.toggle("vertical", !!(v && v.short) || !!item.vertical);
+    if (v) {
+      $("#tag").textContent = "RECEIPT";
+      $("#tag").className = "tag";
+      $("#when").innerHTML = esc(fmtDate(v.d)) + " <span>· " + esc(ago(v.d)) + "</span>";
+      $("#ep").textContent = v.t;
+    } else {
+      $("#tag").textContent = "CLIP";
+      $("#tag").className = "tag yt";
+      $("#when").textContent = item.channel || "YouTube";
+      $("#ep").textContent = item.title || "";
+    }
+    $("#lower").classList.toggle("hidden", !v && !item.title && !item.channel);
+    $("#cap").innerHTML = "";
+    $("#stageCount").textContent = state.queue ? "RECEIPT " + (state.qi + 1) + " / " + state.queue.length : "";
+    $("#nextBtn").classList.toggle("hidden", !state.queue);
+    openStage();
+    ensurePlayer().then((p) => {
+      const opts = { videoId: item.id, startSeconds: item.start || 0 };
+      if (item.end) opts.endSeconds = item.end;
+      p.loadVideoById(opts);
+      clearTimeout(state.tapTimer);
+      state.tapTimer = setTimeout(() => {
+        const s = p.getPlayerState ? p.getPlayerState() : -1;
+        if (s !== 1 && s !== 3 && $("#blocked").classList.contains("hidden")) $("#tapPlay").classList.remove("hidden");
+      }, 2500);
+    });
+  }
+  function playReel(bites) {
+    if (!bites.length) return;
+    state.queue = bites.slice();
+    state.qi = 0;
+    ready.then(() => play(state.queue[0]));
+  }
+  function next() {
+    if (!state.queue || state.qi >= state.queue.length - 1) return;
+    state.qi++;
+    play(state.queue[state.qi]);
+  }
+  function openHit(h) {
+    play({ id: h.v.id, start: Math.max(0, h.sec - 3) });
+  }
+  function openYT(v, start) {
+    ready.finally(() => play({ id: v.id, start: start || 0, title: v.title, channel: v.channel }));
+  }
+
+  function update() {
+    if (!player || !player.getCurrentTime || !state.item) return;
+    const t = player.getCurrentTime() || 0;
+    const v = state.byId.get(state.item.id);
+    if (v && v.l.length) {
+      const i = lineAt(v, t + 0.3);
+      const w = words();
+      const a = i >= 0 ? v.l[i][1] : "";
+      const b = i >= 0 && v.l[i + 1] ? v.l[i + 1][1] : "";
+      const html = highlight(a, w) + (b ? ' <span class="next">' + highlight(b, w) + "</span>" : "");
+      if ($("#cap").innerHTML !== html) $("#cap").innerHTML = html;
+    }
+    $("#clipInfo").textContent = ts(t) + "  ·  In " + ts(state.clipIn || 0) + "  ·  Out " + (state.clipOut ? ts(state.clipOut) : "--");
+  }
+
+  function stamp(kind) {
+    const el = $("#stamp");
+    const txt = { cold: "Freezing<br>cold", milk: "Aged like<br>milk", called: "Called<br>it" }[kind];
+    if (el.classList.contains("on") && el.dataset.kind === kind) { hideStamp(); return; }
+    el.innerHTML = txt;
+    el.dataset.kind = kind;
+    el.className = "stamp " + kind;
+    void el.offsetWidth;
+    el.classList.add("on");
+    clearTimeout(stampTimer);
+    stampTimer = setTimeout(hideStamp, 5000);
+  }
+  function hideStamp() { const el = $("#stamp"); el.classList.remove("on"); el.dataset.kind = ""; }
+
+  function wake() {
+    const st = $("#stage");
+    st.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => st.classList.add("idle"), 2500);
+  }
+
+  function act(a) {
+    if (!player) return;
+    const t = player.getCurrentTime ? player.getCurrentTime() : 0;
+    switch (a) {
+      case "back": player.seekTo(Math.max(0, t - 5), true); break;
+      case "fwd": player.seekTo(t + 5, true); break;
+      case "play": (player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo()); break;
+      case "in": state.clipIn = t; toast("Start set at " + ts(t)); break;
+      case "out": state.clipOut = t; toast("End set at " + ts(t)); break;
+      case "add": {
+        const start = state.clipIn != null ? state.clipIn : Math.max(0, t - 3);
+        let end = state.clipOut && state.clipOut > start ? state.clipOut : start + 20;
+        addBite({ id: state.item.id, start: Math.floor(start), end: Math.ceil(end), title: state.item.title, channel: state.item.channel });
+        break;
+      }
+      case "cold": case "milk": case "called": stamp(a); break;
+      case "next": next(); break;
+      case "full": {
+        const st = $("#stage");
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else if (st.requestFullscreen) st.requestFullscreen().catch(() => {});
+        break;
+      }
+      case "close": closeStage(); break;
+    }
+  }
+
+  // ---------- events ----------
+  $("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); run(); $("#q").blur(); });
+  document.querySelector(".modes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setMode(b.dataset.mode); });
+  $("#chips").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.reel) { const r = REELS[b.dataset.reel]; state.reel = r.bites.map((x) => Object.assign({}, x)); renderTray(); playReel(state.reel); return; }
+    $("#q").value = b.dataset.q;
+    run();
+  });
+  $("#results").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-play],[data-add],[data-sort],[data-more],[data-yt]");
+    if (!b) return;
+    if (b.dataset.play) openHit(state.view[+b.dataset.play]);
+    else if (b.dataset.add) { const h = state.view[+b.dataset.add]; addBite({ id: h.v.id, start: Math.max(0, h.sec - 3), end: h.sec + 22 }); }
+    else if (b.dataset.sort) { state.sort = b.dataset.sort; renderShow(); }
+    else if (b.dataset.more) { state.shown += 50; renderShow(); }
+    else if (b.dataset.yt) openYT(state.yt[+b.dataset.yt], 0);
+  });
+  $("#trayList").addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b) { state.reel.splice(+b.dataset.rm, 1); renderTray(); } });
+  $("#playReel").addEventListener("click", () => playReel(state.reel));
+  $("#clearReel").addEventListener("click", () => { state.reel = []; renderTray(); });
+  $("#hideTray").addEventListener("click", () => { state.trayHidden = true; renderTray(); });
+  $("#trayTab").addEventListener("click", () => { state.trayHidden = false; renderTray(); });
+  $("#controls").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b) act(b.dataset.act); });
+  $("#stage").addEventListener("mousemove", wake);
+  $("#shield").addEventListener("click", () => act("play"));
+  $("#shield").addEventListener("dblclick", () => act("full"));
+  $("#tapPlay").addEventListener("click", () => { $("#tapPlay").classList.add("hidden"); if (player) player.playVideo(); });
+
+  document.addEventListener("keydown", (e) => {
+    const onStage = !$("#stage").classList.contains("hidden");
+    if (!onStage) {
+      if (e.key === "/" && document.activeElement !== $("#q")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
+      return;
+    }
+    const map = { " ": "play", ArrowLeft: "back", ArrowRight: "fwd", Escape: "close", f: "full", n: "next", i: "in", o: "out", r: "add", c: "cold", m: "milk", k: "called" };
+    const a = map[e.key] || map[e.key.toLowerCase()];
+    if (a) { e.preventDefault(); act(a); wake(); }
+  });
+
+  // ---------- start ----------
+  renderChips();
+  renderTray();
+  const p = new URLSearchParams(location.search);
+  if (p.get("m") === "yt") setMode("yt");
+  if (p.get("q")) { $("#q").value = p.get("q"); run(false); }
+  if (p.get("reel") && REELS[p.get("reel")]) { state.reel = REELS[p.get("reel")].bites.map((x) => Object.assign({}, x)); renderTray(); playReel(state.reel); }
+  ready.then(renderTray);
+})();
