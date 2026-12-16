@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v1 · Dec 16, 2026 · CURRENT
+// Receipts · Color Commentary. v1.1 · Dec 16, 2026 · CURRENT
 // Search everything said on the show, play the exact moment clean on air, build reels.
 (() => {
   "use strict";
@@ -445,7 +445,8 @@
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.reel) { const r = REELS[b.dataset.reel]; state.reel = r.bites.map((x) => Object.assign({}, x)); renderTray(); playReel(state.reel); return; }
-    $("#q").value = b.dataset.q;
+    // Multi-word cold takes search as exact phrases ("on record", not "on" near "record").
+    $("#q").value = b.dataset.q.includes(" ") ? '"' + b.dataset.q + '"' : b.dataset.q;
     run();
   });
   $("#results").addEventListener("click", (e) => {

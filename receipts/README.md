@@ -1,12 +1,14 @@
 # Receipts
 
-v1 · Dec 16, 2026 · CURRENT
+v1.1 · Dec 16, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
 - **Our show:** searches every caption, title and description from all YouTube videos on @ColorCommentaryPod. Each hit plays the exact moment in a clean player with the date, "X years ago", live captions and stamps (Freezing cold, Aged like milk, Called it).
 - **YouTube:** searches all of YouTube (or takes a pasted link) and plays it in the same clean player, no rails or banners.
 - **Reels:** add any moment to a reel and play them back to back. `?reel=scoot` opens the Scoot receipts.
+
+Cold-take chips with more than one word search the exact phrase.
 
 Keys on air: Space play/pause, Left/Right 5 seconds, I/O set start/end, R add to reel, C/M/K stamps, N next, F full screen, Esc close.
 
