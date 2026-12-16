@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v1.1 · Dec 16, 2026 · CURRENT
+// Receipts · Color Commentary. v1.2 · Dec 16, 2026 · CURRENT
 // Search everything said on the show, play the exact moment clean on air, build reels.
 (() => {
   "use strict";
@@ -486,6 +486,8 @@
   const p = new URLSearchParams(location.search);
   if (p.get("m") === "yt") setMode("yt");
   if (p.get("q")) { $("#q").value = p.get("q"); run(false); }
+  // ?clip=VIDEOID,start,end plays one moment, once. Used to screen-record a single receipt.
+  if (p.get("clip")) { const c = p.get("clip").split(","); if (/^[\w-]{11}$/.test(c[0])) { const b = { id: c[0], start: +c[1] || 0, end: +c[2] || undefined }; state.reel = []; playReel([b]); } }
   if (p.get("reel") && REELS[p.get("reel")]) { state.reel = REELS[p.get("reel")].bites.map((x) => Object.assign({}, x)); renderTray(); playReel(state.reel); }
   ready.then(renderTray);
 })();

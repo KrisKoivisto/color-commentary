@@ -1,6 +1,6 @@
 # Receipts
 
-v1.1 · Dec 16, 2026 · CURRENT
+v1.2 · Dec 16, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
@@ -9,6 +9,8 @@ Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Net
 - **Reels:** add any moment to a reel and play them back to back. `?reel=scoot` opens the Scoot receipts.
 
 Cold-take chips with more than one word search the exact phrase.
+
+`?clip=VIDEOID,start,end` plays one moment once (for screen-recording a single receipt).
 
 Keys on air: Space play/pause, Left/Right 5 seconds, I/O set start/end, R add to reel, C/M/K stamps, N next, F full screen, Esc close.
 
