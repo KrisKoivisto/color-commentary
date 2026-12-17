@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.0.1 · Dec 17, 2026 · CURRENT
+// Receipts · Color Commentary. v2.0.2 · Dec 17, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -82,12 +82,12 @@
   }
   function words() { return state.terms.flatMap((t) => t.split(" ")).filter((w) => w.length > 1); }
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, ms) {
     const el = $("#toast");
     el.textContent = msg;
     el.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add("hidden"), 1800);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), ms || 1800);
   }
   function lineAt(v, sec) {
     let lo = 0, hi = v.l.length - 1, ans = -1;
@@ -266,6 +266,13 @@
     toast("Added to reel (" + state.reel.length + ")");
   }
 
+  // Result of the last save: toast plus a line that stays in the editor.
+  function note(msg, bad) {
+    toast(msg, 8000);
+    const el = $("#saveMsg");
+    if (el) { el.textContent = msg; el.classList.toggle("bad", !!bad); el.classList.remove("hidden"); }
+  }
+
   // ---------- on-air stage ----------
   let player, playerReady, tick, idleTimer, stampTimer;
   function ensurePlayer() {
@@ -313,6 +320,8 @@
     document.body.style.overflow = "hidden";
     clearInterval(tick);
     tick = setInterval(update, 200);
+    clearInterval(watcher);
+    watcher = setInterval(watchStop, 40);
   }
   function closeStage() {
     if (state.rec) { toast("Recording, hang on"); return; }
@@ -320,6 +329,8 @@
     $("#stage").setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
     clearInterval(tick);
+    clearInterval(watcher);
+    state.stopAt = null;
     state.queue = null;
     hideStamp();
     $("#tapPlay").classList.add("hidden");
@@ -355,7 +366,8 @@
     openStage();
     ensurePlayer().then((p) => {
       const opts = { videoId: item.id, startSeconds: item.start || 0 };
-      if (item.end) opts.endSeconds = item.end;
+      state.stopAt = item.end || null;
+      state.stopFrom = (item.start || 0) - 1;
       p.loadVideoById(opts);
       clearTimeout(state.tapTimer);
       state.tapTimer = setTimeout(() => {
@@ -381,6 +393,23 @@
   function openYT(v, start) {
     ready.finally(() => play({ id: v.id, start: start || 0, title: v.title, channel: v.channel }));
   }
+
+  // Stops at the end of the range BEFORE YouTube can show its end screen ("More videos", replay), so none of it lands in a clip.
+  function watchStop() {
+    if (!state.stopAt || !player || !player.getCurrentTime || player.getPlayerState() !== 1) return;
+    try { if (player.getVideoData().video_id !== state.item.id) return; } catch (e) { return; }
+    const t = player.getCurrentTime();
+    if (t < state.stopAt - 0.04 || t <= state.stopFrom) return;
+    state.stopAt = null;
+    if (state.recStop) state.recStop();
+    player.pauseVideo();
+    if (state.hook) state.hook(0);
+    else if (state.queue && !state.rec) {
+      if (state.qi < state.queue.length - 1) next();
+      else $("#stageCount").textContent = "END OF REEL";
+    }
+  }
+  let watcher;
 
   function update() {
     if (!player || !player.getCurrentTime || !state.item) return;
@@ -537,9 +566,9 @@
       case "winl": setWin(state.winA - 30); paintEditor(t); break;
       case "winr": setWin(state.winA + 30); paintEditor(t); break;
       case "preview": {
-        const o = { videoId: state.item.id, startSeconds: state.clipIn };
-        if (state.clipOut) o.endSeconds = state.clipOut;
-        player.loadVideoById(o);
+        state.stopAt = state.clipOut;
+        state.stopFrom = state.clipIn - 1;
+        player.loadVideoById({ videoId: state.item.id, startSeconds: state.clipIn });
         break;
       }
       case "add": {
@@ -627,7 +656,7 @@
     if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.MediaRecorder)) { toast("Clipping needs Chrome on a computer"); return false; }
     try {
       clipper.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", systemAudio: "exclude" });
-    } catch (err) { clipper.stream = null; paintArm(); toast("Pick This tab and tap Share once"); return false; }
+    } catch (err) { clipper.stream = null; paintArm(); note("Pick This tab and tap Share once, then Save MP4 again.", true); return false; }
     clipper.stream.getVideoTracks()[0].addEventListener("ended", () => { clipper.stream = null; paintArm(); });
     paintArm();
     return true;
@@ -664,20 +693,21 @@
     const guard = setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, (end - start + 40) * 1000);
     try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement($("#frame"))); } catch (err) { log.push("crop failed " + err); }
     // play() already started the video; wait until it is actually playing, then record to the end.
-    if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { clearTimeout(guard); finish("The video didn't start, clip not saved"); if (!clipper.keep) disarm(); return; }
+    if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { clearTimeout(guard); finish(); note("The video didn't start, clip not saved. Try again.", true); if (!clipper.keep) disarm(); return; }
     rec.start(500);
+    state.recStop = () => { if (rec.state !== "inactive") rec.stop(); };
     log.push("rec start " + rec.mimeType);
     await waitPlayer((d) => d === 0, (end - start + 6) * 1000);
-    await new Promise((r) => setTimeout(r, 350));
     if (rec.state !== "inactive") rec.stop();
     await stopped;
     const type = rec.mimeType || mime || "video/webm";
     const ext = /mp4/.test(type) ? "mp4" : "webm";
     const blob = new Blob(chunks, { type });
+    state.recStop = null;
     finish();
     clearTimeout(guard);
     if (!clipper.keep) disarm();
-    if (blob.size < 20000) { toast("Clip came out empty, try again"); return; }
+    if (blob.size < 20000) { note("Clip came out empty. Try again.", true); return; }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = clipName(it, start) + "." + ext;
@@ -685,7 +715,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 120000);
-    toast((ext === "mp4" ? "Saved: " : "Saved as WebM (iPhone can't play it): ") + a.download);
+    note((ext === "mp4" ? "Saved to Downloads: " : "Saved as WebM (iPhone can't play it), in Downloads: ") + a.download);
   }
   // Stage button / S key: save the marked range (In to Out), or 20s from the start.
   function saveClip() {
