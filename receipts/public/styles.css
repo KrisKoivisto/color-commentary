@@ -39,7 +39,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 28px 140px; }
 
 /* hero */
 .hero { padding: 0 0 20px; text-align: center; }
-.banner { margin: 0 -28px 0; max-height: 330px; overflow: hidden; position: relative; }
+.banner { margin: 0 -28px 0; overflow: hidden; position: relative; }
 .banner img { display: block; width: 100%; height: auto; }
 .banner::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(to bottom, rgba(0,0,0,0), #000); }
 .hero h1 { font-family: var(--head); font-weight: 400; font-size: clamp(40px, 6vw, 76px); margin: -8px 0 22px; letter-spacing: .01em; line-height: 1; text-transform: uppercase; position: relative; }
