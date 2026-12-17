@@ -1,4 +1,4 @@
-/* Receipts · Color Commentary. v1 · Dec 16, 2026 · CURRENT */
+/* Receipts · Color Commentary. v1.3 · Dec 16, 2026 · CURRENT */
 :root {
   --bg: #0a0a0a;
   --panel: #141414;
@@ -158,3 +158,18 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 28px 140px; }
   .hit { grid-template-columns: 1fr; gap: 10px; }
   #q { font-size: 18px; padding: 16px; }
 }
+
+/* v1.3 · stage look from the Ep 49/50/51 thumbnails: black + cream paper, heavy condensed type, red box on the key word. */
+.stage-brand b { font-family: Anton; font-weight: 400; font-size: 26px; letter-spacing: .02em; background: var(--red); padding: 2px 10px 0; }
+.stage-brand small { font-family: Anton; font-size: 14px; letter-spacing: .14em; color: var(--milk); }
+.tag { font-family: Anton; font-weight: 400; letter-spacing: .03em; }
+.lower-text { background: var(--milk); }
+.when { font-family: "Playfair Display", serif; font-weight: 900; text-transform: none; }
+.when span { font-style: italic; }
+.ep { font-family: Anton; letter-spacing: .05em; text-transform: uppercase; color: #4a463c; }
+.cap { font-family: Anton; font-weight: 400; letter-spacing: .01em; }
+.cap mark { background: var(--red); color: #fff; padding: 0 .25em; }
+/* recording: only the branded frame shows */
+.stage.rec .controls { display: none; }
+.stage.rec, .stage.rec .shield { cursor: none; }
+body.rec .toast { display: none !important; }
