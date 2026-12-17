@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.1.0 · Dec 17, 2026 · CURRENT
+// Receipts · Color Commentary. v2.1.1 · Dec 17, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -127,16 +127,14 @@
     return quoted ? { terms: [n], phrase: true } : { terms: n.split(" "), phrase: false };
   }
 
-  function searchShow(q) {
+  function searchOne(q) {
     const { terms, phrase } = parse(q);
-    state.terms = terms;
-    state.hits = [];
-    state.episodes = [];
-    if (!terms.length) return;
+    const out = { terms, hits: [], episodes: [] };
+    if (!terms.length) return out;
     const res = terms.map((t) => new RegExp("(^| )" + escRe(t)));
     const span = phrase || terms.length === 1 ? 3 : 6;
     for (const v of state.videos) {
-      if (res.every((r) => r.test(v.nt))) state.episodes.push(v);
+      if (res.every((r) => r.test(v.nt))) out.episodes.push(v);
       let lastSec = -1e9;
       for (let i = 0; i < v.n.length; i++) {
         const sec = v.l[i][0];
@@ -150,9 +148,32 @@
           if (!res.some((r) => r.test(line))) continue;
           if (terms.length > 1 && !res.every((r) => r.test(v.n.slice(i, i + span).join(" ")))) continue;
         }
-        state.hits.push({ v, i, sec });
+        out.hits.push({ v, i, sec });
         lastSec = sec;
       }
+    }
+    return out;
+  }
+
+  // "wimby" or "wemby" (also |, and commas between quoted bits): every option counts, results merge.
+  function searchShow(q) {
+    const alts = q.split(/\s+or\s+|\s*\|\s*/i).map((x) => x.trim()).filter(Boolean);
+    const parts = alts.length ? alts : [q];
+    state.terms = [];
+    state.hits = [];
+    state.episodes = [];
+    const seen = new Set();
+    const byVideo = new Map();
+    for (const part of parts) {
+      const r = searchOne(part);
+      for (const t of r.terms) if (!state.terms.includes(t)) state.terms.push(t);
+      for (const v of r.episodes) if (!seen.has(v.id)) { seen.add(v.id); state.episodes.push(v); }
+      for (const h of r.hits) { const k = h.v.id; if (!byVideo.has(k)) byVideo.set(k, []); byVideo.get(k).push(h); }
+    }
+    for (const list of byVideo.values()) {
+      list.sort((x, y) => x.sec - y.sec);
+      let last = -1e9;
+      for (const h of list) { if (h.sec < last + 25) continue; state.hits.push(h); last = h.sec; }
     }
   }
 
