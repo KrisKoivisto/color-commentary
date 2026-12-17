@@ -1,6 +1,6 @@
 # Receipts
 
-v2.0.3 · Dec 17, 2026 · CURRENT
+v2.1.0 · Dec 17, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
@@ -29,3 +29,5 @@ YouTube blocks caption downloads from cloud servers, so this runs on the Mac (a 
 1. Pull captions: `yt-dlp --extractor-args "youtube:player_client=ios" --ignore-no-formats-error --skip-download --write-auto-subs --sub-langs en-orig --sub-format vtt --write-description --print-to-file "%(id)s|%(upload_date)s|%(duration)s|%(title)s" index.txt -o "%(id)s.%(ext)s"` on the channel's /videos and /shorts tabs, into `~/Downloads/Color Commentary transcripts` (start from a fresh index.txt).
 2. `python3 tools/build_data.py "~/Downloads/Color Commentary transcripts" public/data/transcripts.json`
 3. Commit, then `python3 tools/deploy.py "data refresh"`.
+
+v2.1.0: recording no longer uses Region Capture. The page crops the shared tab to the frame itself (file always matches the frame, any zoom). The video starts 5 seconds early and recording begins at the start point, so YouTube's pause overlay never lands in a clip. After saving: a preview thumbnail, Download again, Share (when the browser supports sharing files), and an optional iCloud Drive folder (pick it once; Chrome asks permission again after a restart).
