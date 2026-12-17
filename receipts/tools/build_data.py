@@ -17,6 +17,16 @@ TAG = re.compile(r"<[^>]+>")
 BLEEP = re.compile(r"\[\s*_+\s*\]")
 
 
+# Videos with captions burned into the picture (checked by eye on frames, Dec 17, 2026):
+# every Short, and everything from Apr 6, 2024 on except these six uploads. The app hides its own captions for these.
+NOT_BURNED = {"20240604", "20240610", "20240618", "20240624", "20240627", "20240702"}
+BURNED_FROM = "20240406"
+
+
+def burned(upload_date, is_short):
+    return bool(is_short) or (upload_date >= BURNED_FROM and upload_date not in NOT_BURNED)
+
+
 def clean(text):
     text = html.unescape(text).replace("\u00a0", " ")
     text = BLEEP.sub("[bleep]", text)
@@ -72,6 +82,7 @@ def main(folder, out_path):
             "t": html.unescape(title),
             "s": dur,
             "short": dur <= 180,
+            "bc": burned(date, dur <= 180),
             "desc": desc,
             "l": caption_lines(vtt) if os.path.exists(vtt) else [],
         })

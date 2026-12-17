@@ -22,8 +22,8 @@
     <button data-mode="receipts" class="on" role="tab">Our show</button>
     <button data-mode="yt" role="tab">YouTube</button>
   </nav>
-  <div class="clipbar"><button class="arm" id="armBtn" type="button">Arm clipper</button><label class="len">Clip length <select id="lenSel"><option value="10">10s</option><option value="15">15s</option><option value="20">20s</option><option value="30">30s</option><option value="45">45s</option></select></label></div>
-  <div class="ver" title="Version">v2.1.2 · Dec 17, 2026 · CURRENT</div>
+  <div class="clipbar"><button class="arm" id="armBtn" type="button">Arm clipper</button><label class="len">Clip length <select id="lenSel"><option value="10">10s</option><option value="15">15s</option><option value="30">30s</option><option value="45">45s</option><option value="60">60s</option></select></label></div>
+  <div class="ver" title="Version">v2.2.0 · Dec 17, 2026 · CURRENT</div>
 </header>
 
 <main>
@@ -60,7 +60,13 @@
     <div class="m-head">
       <b>CLIP EDITOR</b>
       <span class="recflag hidden" id="recFlag">RECORDING</span>
+      <button class="mk" data-act="save" title="Record this clip as an MP4 (S)">Create clip</button>
       <button class="x" data-act="close" aria-label="Close" title="Close (Esc)">&times;</button>
+    </div>
+    <div class="optrow" id="optrow">
+      <div class="grp"><span>Length</span><div class="seg" id="lenSeg"><button data-len="10">10s</button><button data-len="15">15s</button><button data-len="30">30s</button><button data-len="45">45s</button><button data-len="60">60s</button></div></div>
+      <div class="grp"><span>Size</span><div class="seg" id="fmtSeg"><button data-fmt="wide" title="16:9, for the screen">Wide</button><button data-fmt="square" title="1:1, for texts">Square</button><button data-fmt="vertical" title="9:16, for shorts and texts">Vertical</button></div></div>
+      <div class="grp"><span>Captions</span><button class="capbtn" id="capBtn" data-act="caps" title="Our captions. Auto hides them when the video already has captions burned in."></button></div>
     </div>
     <div class="frame" id="frame">
       <div class="stage-top">
@@ -107,7 +113,6 @@
         <span class="sep"></span>
         <button data-act="next" id="nextBtn" title="Next (N)">Next</button>
         <button data-act="full" title="Full screen (F)">Full screen</button>
-        <button class="save" data-act="save" title="Save the clip as an MP4 (S)">Save MP4</button>
         <span class="clipinfo" id="clipInfo"></span>
       </div>
       <div class="savemsg hidden" id="saveMsg"></div>

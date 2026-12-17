@@ -1,6 +1,6 @@
 # Receipts
 
-v2.1.2 · Dec 17, 2026 · CURRENT
+v2.2.0 · Dec 17, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
@@ -33,3 +33,5 @@ YouTube blocks caption downloads from cloud servers, so this runs on the Mac (a 
 v2.1.0: recording no longer uses Region Capture. The page crops the shared tab to the frame itself (file always matches the frame, any zoom). The video starts 5 seconds early and recording begins at the start point, so YouTube's pause overlay never lands in a clip. After saving: a preview thumbnail, Download again, Share (when the browser supports sharing files), and an optional iCloud Drive folder (pick it once; Chrome asks permission again after a restart).
 
 v2.1.1: search takes OR. `"wimby" or "wemby"` or `wemby | wimby` searches every option and merges the results (the auto-captions spell Wemby as both).
+
+v2.2.0: Create clip button in the editor header. Length presets (10, 15, 30, 45, 60 s) and a Size switch (Wide 16:9, Square 1:1, Vertical 9:16) sit above the frame; the frame itself changes, so what you see is what gets recorded. Captions: our captions are off by default for videos that already have captions burned in (`bc` in the data: every Short, and everything from Apr 6, 2024 except six uploads; tools/build_data.py keeps the rule). Captions button cycles Auto, On, Off per video. The host is spelled Kris in captions and search ("Chris" still works as a search; Chris Paul and other real Chrises stay).
