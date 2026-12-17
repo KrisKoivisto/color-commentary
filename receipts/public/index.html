@@ -5,29 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Receipts · Color Commentary</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0a0a0a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F5C400'/%3E%3Cpath d='M9 6h14v20l-2.3-1.6L18.3 26 16 24.4 13.7 26l-2.4-1.6L9 26z' fill='%230a0a0a'/%3E%3Cpath d='M12 11h8M12 15h8M12 19h5' stroke='%23F5C400' stroke-width='2'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="img/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Inter:wght@400;600;800&family=Playfair+Display:ital,wght@0,900;1,900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="./" aria-label="Receipts home">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#F5C400"/><path d="M9 6h14v20l-2.3-1.6L18.3 26 16 24.4 13.7 26l-2.4-1.6L9 26z" fill="#0a0a0a"/><path d="M12 11h8M12 15h8M12 19h5" stroke="#F5C400" stroke-width="2"/></svg>
-    <span class="word"><b>RECEIPTS</b><small>COLOR COMMENTARY</small></span>
+    <img class="logo" src="img/logo.png" alt="">
+    <span class="word"><b>COLOR COMMENTARY</b><i>RECEIPTS</i></span>
   </a>
   <nav class="modes" role="tablist">
     <button data-mode="receipts" class="on" role="tab">Our show</button>
     <button data-mode="yt" role="tab">YouTube</button>
   </nav>
   <div class="clipbar"><button class="arm" id="armBtn" type="button">Arm clipper</button><label class="len">Clip length <select id="lenSel"><option value="10">10s</option><option value="15">15s</option><option value="20">20s</option><option value="30">30s</option><option value="45">45s</option></select></label></div>
-  <div class="ver" title="Version">v1.4 · Dec 17, 2026 · CURRENT</div>
+  <div class="ver" title="Version">v2.0 · Dec 17, 2026 · CURRENT</div>
 </header>
 
 <main>
   <section class="hero" id="hero">
+    <div class="banner"><img src="img/banner.jpg" alt="Color Commentary Podcast"></div>
     <h1 id="headline">Pull up the receipts.</h1>
     <form id="searchForm" autocomplete="off">
       <input id="q" type="search" spellcheck="false" placeholder="Search everything we've ever said" aria-label="Search">
@@ -53,40 +54,64 @@
 </aside>
 <button class="tray-tab hidden" id="trayTab">REEL <span id="trayTabCount"></span></button>
 
+<!-- Clip editor: a lightbox over the results. The #frame is what gets recorded into the MP4. -->
 <div class="stage hidden" id="stage" aria-hidden="true">
-  <div class="stage-top">
-    <div class="stage-brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#F5C400"/><path d="M9 6h14v20l-2.3-1.6L18.3 26 16 24.4 13.7 26l-2.4-1.6L9 26z" fill="#0a0a0a"/><path d="M12 11h8M12 15h8M12 19h5" stroke="#F5C400" stroke-width="2"/></svg><b>RECEIPTS</b><small>COLOR COMMENTARY</small></div>
-    <div class="stage-count" id="stageCount"></div>
-  </div>
-  <div class="player-wrap">
-    <div class="player-box"><div id="player"></div><div class="shield" id="shield"></div><div class="stamp" id="stamp"></div><div class="blocked hidden" id="blocked"></div><button class="tap hidden" id="tapPlay">Tap to play</button></div>
-  </div>
-  <div class="lower" id="lower">
-    <div class="tag" id="tag">RECEIPT</div>
-    <div class="lower-text">
-      <div class="when" id="when"></div>
-      <div class="ep" id="ep"></div>
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Clip editor">
+    <div class="m-head">
+      <b>CLIP EDITOR</b>
+      <span class="recflag hidden" id="recFlag">RECORDING</span>
+      <button class="x" data-act="close" aria-label="Close" title="Close (Esc)">&times;</button>
     </div>
-  </div>
-  <div class="cap" id="cap"></div>
-  <div class="controls" id="controls">
-    <button data-act="back" title="Back 5s (Left arrow)">-5s</button>
-    <button data-act="play" title="Play or pause (Space)" id="playBtn">Pause</button>
-    <button data-act="fwd" title="Forward 5s (Right arrow)">+5s</button>
-    <span class="sep"></span>
-    <button data-act="in" title="Set clip start (I)">In</button>
-    <button data-act="out" title="Set clip end (O)">Out</button>
-    <button data-act="add" title="Add to reel (R)" class="y">+ Reel</button>
-    <button data-act="save" title="Save this clip as an MP4 (S)" class="y">Save MP4</button>
-    <span class="sep"></span>
-    <button data-act="cold" class="ice" title="Freezing cold (C)">Freezing cold</button>
-    <button data-act="milk" class="milk" title="Aged like milk (M)">Aged like milk</button>
-    <button data-act="called" class="grn" title="Called it (K)">Called it</button>
-    <span class="sep"></span>
-    <button data-act="next" id="nextBtn" title="Next (N)">Next</button>
-    <button data-act="full" title="Full screen (F)">Full screen</button>
-    <button data-act="close" title="Close (Esc)">Close</button>
-    <span class="clipinfo" id="clipInfo"></span>
+    <div class="frame" id="frame">
+      <div class="stage-top">
+        <div class="stage-brand"><img class="logo" src="img/logo.png" alt=""><b>COLOR COMMENTARY</b><i>RECEIPTS</i></div>
+        <div class="stage-count" id="stageCount"></div>
+      </div>
+      <div class="player-wrap">
+        <div class="player-box"><div id="player"></div><div class="shield" id="shield"></div><div class="stamp" id="stamp"></div><div class="blocked hidden" id="blocked"></div><button class="tap hidden" id="tapPlay">Tap to play</button></div>
+      </div>
+      <div class="lower" id="lower">
+        <div class="tag" id="tag">RECEIPT</div>
+        <div class="lower-text">
+          <div class="when" id="when"></div>
+          <div class="ep" id="ep"></div>
+        </div>
+      </div>
+      <div class="cap" id="cap"></div>
+    </div>
+    <div class="editor" id="editor">
+      <div class="tl">
+        <div class="tl-track" id="tlTrack">
+          <div class="tl-sel" id="tlSel"></div>
+          <div class="tl-head" id="tlHead"></div>
+          <div class="tl-h tl-in" id="tlIn" title="Drag: clip start"></div>
+          <div class="tl-h tl-out" id="tlOut" title="Drag: clip end"></div>
+        </div>
+        <div class="tl-axis"><button data-act="winl" title="Show 30s earlier">&larr; 30s</button><span id="tlA"></span><span id="tlB"></span><button data-act="winr" title="Show 30s later">30s &rarr;</button></div>
+      </div>
+      <div class="ed-row">
+        <div class="grp"><span>Start</span><button data-act="inm">-1s</button><b id="inT">0:00</b><button data-act="inp">+1s</button><button data-act="in" title="Set start to now (I)">Now</button></div>
+        <div class="grp"><span>End</span><button data-act="outm">-1s</button><b id="outT">0:00</b><button data-act="outp">+1s</button><button data-act="out" title="Set end to now (O)">Now</button></div>
+        <div class="len-out"><span>Length</span><b id="lenOut">0:20</b></div>
+      </div>
+      <div class="controls" id="controls">
+        <button data-act="back" title="Back 5s (Left arrow)">-5s</button>
+        <button data-act="play" title="Play or pause (Space)" id="playBtn">Pause</button>
+        <button data-act="fwd" title="Forward 5s (Right arrow)">+5s</button>
+        <button data-act="preview" title="Play just the clip range">Preview clip</button>
+        <span class="sep"></span>
+        <button data-act="add" title="Add to reel (R)">+ Reel</button>
+        <button data-act="cold" title="Freezing cold (C)">Freezing cold</button>
+        <button data-act="milk" title="Aged like milk (M)">Aged like milk</button>
+        <button data-act="called" title="Called it (K)">Called it</button>
+        <span class="sep"></span>
+        <button data-act="next" id="nextBtn" title="Next (N)">Next</button>
+        <button data-act="full" title="Full screen (F)">Full screen</button>
+        <button class="save" data-act="save" title="Save the clip as an MP4 (S)">Save MP4</button>
+        <span class="clipinfo" id="clipInfo"></span>
+      </div>
+      <div class="tx hidden" id="tx"></div>
+    </div>
   </div>
 </div>
 
