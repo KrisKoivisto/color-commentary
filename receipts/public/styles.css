@@ -1,4 +1,4 @@
-/* Receipts · Color Commentary. v2.1.1 · Dec 17, 2026 · CURRENT
+/* Receipts · Color Commentary. v2.1.2 · Dec 17, 2026 · CURRENT
    Look and feel from the @ColorCommentaryPod channel: pure black and white, heavy condensed type, outlined word, greyscale faces. */
 :root {
   --bg: #000;
@@ -233,3 +233,16 @@ body.sharing .arm { background: #fff; color: #000; }
 .sm-btns button { border: 1px solid #fff; background: none; color: #fff; border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 800; }
 .sm-btns button:hover { background: #fff; color: #000; }
 .savemsg.bad { display: block; }
+
+/* videos whose title or description matches: thumbnail cards */
+.eps-label { font-size: 11px; color: var(--dim); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; margin: 4px 0 8px; }
+.eps { display: flex; flex-wrap: nowrap; gap: 12px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; }
+.ep-card { flex: none; width: 210px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; color: #fff; display: flex; flex-direction: column; gap: 4px; }
+.ep-card:hover { border-color: #fff; }
+.ep-th { position: relative; display: block; aspect-ratio: 16/9; border-radius: 6px; overflow: hidden; background: #111; }
+.ep-th img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1); }
+.ep-card:hover .ep-th img { filter: none; }
+.ep-th .pl { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(0,0,0,.7); border: 2px solid #fff; }
+.ep-th .pl::after { content: ""; position: absolute; left: 12px; top: 8px; border-left: 11px solid #fff; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.ep-d { font-family: var(--head); font-size: 15px; letter-spacing: .03em; text-transform: uppercase; margin-top: 4px; }
+.ep-t { font-size: 12px; color: var(--dim); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }

@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.1.1 · Dec 17, 2026 · CURRENT
+// Receipts · Color Commentary. v2.1.2 · Dec 17, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -192,7 +192,7 @@
     let html = '<div class="res-head"><div class="count"><span>' + hits.length + "</span> " + (hits.length === 1 ? "receipt" : "receipts") + " in <span>" + eps + "</span> " + (eps === 1 ? "video" : "videos") + "</div>";
     html += '<div class="sorter"><button data-sort="new" class="' + (state.sort === "new" ? "on" : "") + '">Newest</button><button data-sort="old" class="' + (state.sort === "old" ? "on" : "") + '">First time</button></div></div>';
     if (state.episodes.length) {
-      html += '<div class="eps">' + state.episodes.slice(0, 8).map((v) => '<a class="ep-chip" href="https://youtu.be/' + v.id + '" target="_blank" rel="noopener"><b>' + fmtDate(v.d) + "</b>" + esc(v.t) + "</a>").join("") + "</div>";
+      html += '<div class="eps-label">Videos about this</div><div class="eps">' + state.episodes.slice(0, 12).map((v) => '<button class="ep-card" data-ep="' + v.id + '"><span class="ep-th"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg"><span class="pl"></span></span><span class="ep-d">' + fmtDate(v.d) + '</span><span class="ep-t">' + esc(v.t) + "</span></button>").join("") + "</div>";
     }
     if (!hits.length) html += '<div class="empty">No receipts for that. Try fewer words, or one name.</div>';
     const w = words();
@@ -629,9 +629,10 @@
     run();
   });
   $("#results").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-play],[data-add],[data-clip],[data-sort],[data-more],[data-yt]");
+    const b = e.target.closest("[data-play],[data-add],[data-clip],[data-sort],[data-more],[data-yt],[data-ep]");
     if (!b) return;
-    if (b.dataset.clip) clipHit(state.view[+b.dataset.clip]);
+    if (b.dataset.ep) { state.queue = null; play({ id: b.dataset.ep, start: 0 }); }
+    else if (b.dataset.clip) clipHit(state.view[+b.dataset.clip]);
     else if (b.dataset.play) openHit(state.view[+b.dataset.play]);
     else if (b.dataset.add) { const h = state.view[+b.dataset.add]; addBite({ id: h.v.id, start: Math.max(0, h.sec - 3), end: h.sec + 22 }); }
     else if (b.dataset.sort) { state.sort = b.dataset.sort; renderShow(); }
