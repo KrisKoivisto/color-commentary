@@ -1,6 +1,6 @@
 # Receipts
 
-v1.4 · Dec 17, 2026 · CURRENT
+v2.0 · Dec 17, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
@@ -12,9 +12,11 @@ Cold-take chips with more than one word search the exact phrase.
 
 `?clip=VIDEOID,start,end` plays one moment once.
 
-Clipper (v1.4): tap Arm clipper once per session (Chrome asks you to pick This tab and Share, one time). After that every Clip button on a search result plays the moment, records the branded stage in real time, saves an MP4 named like "Receipt Nov 10, 2026 on record 1533.mp4" and closes. Clip length is a dropdown (10 to 45 seconds). In the player, Save MP4 or S records the In to Out range. Chrome on a computer only. No downloader.
+Look (v2.0): the @ColorCommentaryPod channel look. Black and white only, Anton type, outlined RECEIPTS, the channel banner and circular logo. Every result has a thumbnail.
 
-Keys on air: Space play/pause, Left/Right 5 seconds, I/O set start/end, R add to reel, C/M/K stamps, N next, F full screen, Esc close.
+Clip editor (v2.0): Play, Clip or a thumbnail opens a lightbox over the results, no page change. Drag the start and end handles on the timeline, nudge by 1 second, set Now, preview just the range, shift the window 30 seconds, or click transcript lines (In / Out per line). Clip opens it on 3 seconds before the line for the chosen length (10 to 45 seconds). Save MP4 records the branded frame (logo strip, video, date bar, captions) in real time and downloads an MP4 named like "Receipt Nov 10, 2026 on record 1533.mp4". The editor stays open so you can trim and save again. First save: Chrome asks once to pick This tab and Share (Arm clipper in the top bar does it ahead of time). Chrome on a computer only. No downloader.
+
+Keys: Space play/pause, Left/Right 5 seconds, I/O set start/end, R add to reel, C/M/K stamps, N next, S save MP4, F full screen (the on-air frame), Esc close.
 
 ## Files
 - `public/` the app (static), `public/data/transcripts.json` the search data

@@ -1,5 +1,5 @@
-// Receipts · Color Commentary. v1.4 · Dec 17, 2026 · CURRENT
-// Search everything said on the show, play the exact moment clean on air, build reels.
+// Receipts · Color Commentary. v2.0 · Dec 17, 2026 · CURRENT
+// Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -42,6 +42,10 @@
     item: null,
     clipIn: null,
     clipOut: null,
+    winA: 0,
+    winB: 120,
+    txEls: new Map(),
+    txOn: null,
   };
 
   // ---------- helpers ----------
@@ -174,8 +178,8 @@
     hits.slice(0, state.shown).forEach((h, k) => {
       const v = h.v;
       const snippet = v.l.slice(Math.max(0, h.i - 1), h.i + 4).map((x) => x[1]).join(" ");
-      html += '<div class="hit"><div class="date">' + fmtDate(v.d) + "<small>" + ago(v.d) + "</small></div>";
-      html += '<div><div class="ttl">' + (v.short ? '<span class="short">SHORT</span>' : "") + esc(v.t) + '</div><div class="quote">' + highlight(snippet, w) + "</div></div>";
+      html += '<div class="hit"><button class="th" data-play="' + k + '" aria-label="Open in the editor"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg"><span class="pl"></span><span class="at">' + ts(h.sec) + "</span></button>";
+      html += '<div><div class="date">' + fmtDate(v.d) + "<small>" + ago(v.d) + '</small></div><div class="ttl">' + (v.short ? '<span class="short">SHORT</span>' : "") + esc(v.t) + '</div><div class="quote">' + highlight(snippet, w) + "</div></div>";
       html += '<div class="acts"><button class="btn y" data-play="' + k + '">Play <span class="ts">' + ts(h.sec) + '</span></button><button class="btn clip" data-clip="' + k + '">Clip</button><button class="btn" data-add="' + k + '">+ Reel</button><a class="btn ghost" href="https://youtu.be/' + v.id + "?t=" + Math.max(0, h.sec - 2) + '" target="_blank" rel="noopener">YouTube</a></div></div>';
     });
     if (hits.length > state.shown) html += '<button class="btn more" data-more="1">Show ' + Math.min(50, hits.length - state.shown) + " more</button>";
@@ -307,11 +311,11 @@
     st.classList.remove("hidden");
     st.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
-    wake();
     clearInterval(tick);
     tick = setInterval(update, 200);
   }
   function closeStage() {
+    if (state.rec) { toast("Recording, hang on"); return; }
     $("#stage").classList.add("hidden");
     $("#stage").setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
@@ -323,10 +327,12 @@
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
 
-  function play(item) {
+  function play(item, keepWin) {
     state.item = item;
     state.clipIn = item.start || 0;
-    state.clipOut = item.end || null;
+    state.clipOut = item.end || state.clipIn + clipper.len;
+    if (!keepWin) setWin(Math.max(0, state.clipIn - 30));
+    $("#stage").scrollTop = 0;
     $("#blocked").classList.add("hidden");
     hideStamp();
     const v = state.byId.get(item.id);
@@ -388,8 +394,115 @@
       const html = highlight(a, w) + (b ? ' <span class="next">' + highlight(b, w) + "</span>" : "");
       if ($("#cap").innerHTML !== html) $("#cap").innerHTML = html;
     }
-    $("#clipInfo").textContent = ts(t) + "  ·  In " + ts(state.clipIn || 0) + "  ·  Out " + (state.clipOut ? ts(state.clipOut) : "--");
+    $("#clipInfo").textContent = ts(t);
+    paintEditor(t);
   }
+
+  // ---------- editor: timeline, nudges, transcript ----------
+  function dur() { const v = state.byId.get(state.item && state.item.id); return v && v.s ? v.s : 0; }
+  function setWin(a) {
+    const d = dur();
+    if (d) a = Math.min(a, Math.max(0, d - 120));
+    state.winA = Math.max(0, Math.floor(a));
+    state.winB = state.winA + 120;
+    if (d) state.winB = Math.min(state.winB, d);
+    renderTx();
+  }
+  function pct(x) { return Math.max(0, Math.min(100, ((x - state.winA) / (state.winB - state.winA)) * 100)); }
+  function paintEditor(t) {
+    if (!state.item) return;
+    if (t != null && !state.dragging && !state.rec && (t > state.winB || t < state.winA - 1)) setWin(Math.max(0, t - 10));
+    const a = pct(state.clipIn), b = pct(state.clipOut);
+    $("#tlSel").style.left = a + "%";
+    $("#tlSel").style.width = Math.max(0, b - a) + "%";
+    $("#tlIn").style.left = a + "%";
+    $("#tlOut").style.left = b + "%";
+    if (t != null) {
+      const head = $("#tlHead");
+      head.style.display = t < state.winA || t > state.winB ? "none" : "";
+      head.style.left = pct(t) + "%";
+    }
+    $("#tlA").textContent = ts(state.winA);
+    $("#tlB").textContent = ts(state.winB);
+    $("#inT").textContent = ts(state.clipIn);
+    $("#outT").textContent = ts(state.clipOut);
+    const len = Math.max(0, state.clipOut - state.clipIn);
+    $("#lenOut").textContent = Math.floor(len / 60) + ":" + String(Math.round(len % 60)).padStart(2, "0");
+    state.txEls.forEach((el, i) => {
+      const v = state.byId.get(state.item.id);
+      const s = v.l[i][0];
+      el.classList.toggle("in-range", s >= state.clipIn - 0.01 && s < state.clipOut);
+    });
+    if (t != null) {
+      const v = state.byId.get(state.item.id);
+      if (v && v.l.length) {
+        const el = state.txEls.get(lineAt(v, t + 0.3));
+        if (el !== state.txOn) {
+          if (state.txOn) state.txOn.classList.remove("on");
+          if (el) { el.classList.add("on"); const tx = $("#tx"); if (!state.dragging) tx.scrollTop = Math.max(0, el.offsetTop - tx.clientHeight / 2); }
+          state.txOn = el || null;
+        }
+      }
+    }
+  }
+  function renderTx() {
+    const box = $("#tx");
+    state.txEls = new Map();
+    state.txOn = null;
+    const v = state.item && state.byId.get(state.item.id);
+    if (!v || !v.l.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    const w = words();
+    let html = "";
+    v.l.forEach((x, i) => {
+      if (x[0] < state.winA - 4 || x[0] > state.winB + 2) return;
+      html += '<div class="tx-line" data-i="' + i + '"><time>' + ts(x[0]) + "</time><span>" + highlight(x[1], w) + '</span><button data-txin="' + i + '">In</button><button data-txout="' + i + '">Out</button></div>';
+    });
+    box.innerHTML = html;
+    box.classList.toggle("hidden", !html);
+    box.querySelectorAll(".tx-line").forEach((el) => state.txEls.set(+el.dataset.i, el));
+  }
+  function txBound(v, i, end) {
+    return end ? (v.l[i + 1] ? v.l[i + 1][0] : v.l[i][0] + 4) : v.l[i][0];
+  }
+  $("#tx").addEventListener("click", (e) => {
+    const v = state.item && state.byId.get(state.item.id);
+    if (!v) return;
+    const bi = e.target.closest("[data-txin]"), bo = e.target.closest("[data-txout]");
+    if (bi) { state.clipIn = txBound(v, +bi.dataset.txin, false); if (state.clipOut <= state.clipIn + 1) state.clipOut = state.clipIn + clipper.len; if (player) player.seekTo(state.clipIn, true); paintEditor(); return; }
+    if (bo) { const o = txBound(v, +bo.dataset.txout, true); if (o > state.clipIn + 1) state.clipOut = o; else toast("End has to come after the start"); paintEditor(); return; }
+    const line = e.target.closest(".tx-line");
+    if (line && player) { player.seekTo(v.l[+line.dataset.i][0], true); player.playVideo(); }
+  });
+  // drag the start and end handles; click the track to jump
+  (() => {
+    const track = $("#tlTrack");
+    let mode = null;
+    const at = (e) => { const r = track.getBoundingClientRect(); return state.winA + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (state.winB - state.winA); };
+    track.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest(".tl-h");
+      mode = h ? (h.id === "tlIn" ? "in" : "out") : "seek";
+      state.dragging = true;
+      track.setPointerCapture(e.pointerId);
+      move(e);
+    });
+    function move(e) {
+      if (!mode) return;
+      const t = at(e);
+      if (mode === "in") state.clipIn = Math.max(0, Math.min(Math.round(t * 2) / 2, state.clipOut - 1));
+      else if (mode === "out") state.clipOut = Math.max(Math.round(t * 2) / 2, state.clipIn + 1);
+      else if (player) player.seekTo(t, true);
+      paintEditor(mode === "seek" ? t : null);
+    }
+    track.addEventListener("pointermove", move);
+    const up = () => {
+      if (mode === "in" && player) player.seekTo(state.clipIn, true);
+      if (mode === "out" && player) player.seekTo(Math.max(state.clipIn, state.clipOut - 3), true);
+      mode = null;
+      state.dragging = false;
+    };
+    track.addEventListener("pointerup", up);
+    track.addEventListener("pointercancel", up);
+  })();
 
   function stamp(kind) {
     const el = $("#stamp");
@@ -405,22 +518,30 @@
   }
   function hideStamp() { const el = $("#stamp"); el.classList.remove("on"); el.dataset.kind = ""; }
 
-  function wake() {
-    const st = $("#stage");
-    st.classList.remove("idle");
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => st.classList.add("idle"), 2500);
-  }
+  function wake() {}
 
   function act(a) {
+    if (a === "close") { closeStage(); return; }
     if (!player) return;
     const t = player.getCurrentTime ? player.getCurrentTime() : 0;
     switch (a) {
       case "back": player.seekTo(Math.max(0, t - 5), true); break;
       case "fwd": player.seekTo(t + 5, true); break;
       case "play": (player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo()); break;
-      case "in": state.clipIn = t; toast("Start set at " + ts(t)); break;
-      case "out": state.clipOut = t; toast("End set at " + ts(t)); break;
+      case "in": state.clipIn = t; if (state.clipOut <= t + 1) state.clipOut = t + clipper.len; toast("Start set at " + ts(t)); paintEditor(t); break;
+      case "out": if (t > state.clipIn + 1) { state.clipOut = t; toast("End set at " + ts(t)); } else toast("End has to come after the start"); paintEditor(t); break;
+      case "inm": state.clipIn = Math.max(0, state.clipIn - 1); player.seekTo(state.clipIn, true); paintEditor(); break;
+      case "inp": state.clipIn = Math.min(state.clipOut - 1, state.clipIn + 1); player.seekTo(state.clipIn, true); paintEditor(); break;
+      case "outm": state.clipOut = Math.max(state.clipIn + 1, state.clipOut - 1); player.seekTo(Math.max(state.clipIn, state.clipOut - 3), true); paintEditor(); break;
+      case "outp": state.clipOut = state.clipOut + 1; player.seekTo(Math.max(state.clipIn, state.clipOut - 3), true); paintEditor(); break;
+      case "winl": setWin(state.winA - 30); paintEditor(t); break;
+      case "winr": setWin(state.winA + 30); paintEditor(t); break;
+      case "preview": {
+        const o = { videoId: state.item.id, startSeconds: state.clipIn };
+        if (state.clipOut) o.endSeconds = state.clipOut;
+        player.loadVideoById(o);
+        break;
+      }
       case "add": {
         const start = state.clipIn != null ? state.clipIn : Math.max(0, t - 3);
         let end = state.clipOut && state.clipOut > start ? state.clipOut : start + 20;
@@ -431,12 +552,11 @@
       case "save": saveClip(); break;
       case "next": next(); break;
       case "full": {
-        const st = $("#stage");
+        const fr = $("#frame");
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        else if (st.requestFullscreen) st.requestFullscreen().catch(() => {});
+        else if (fr.requestFullscreen) fr.requestFullscreen().catch(() => {});
         break;
       }
-      case "close": closeStage(); break;
     }
   }
 
@@ -466,8 +586,8 @@
   $("#clearReel").addEventListener("click", () => { state.reel = []; renderTray(); });
   $("#hideTray").addEventListener("click", () => { state.trayHidden = true; renderTray(); });
   $("#trayTab").addEventListener("click", () => { state.trayHidden = false; renderTray(); });
-  $("#controls").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b) act(b.dataset.act); });
-  $("#stage").addEventListener("mousemove", wake);
+  $("#modal").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b) act(b.dataset.act); });
+  $("#stage").addEventListener("click", (e) => { if (e.target === $("#stage")) closeStage(); });
   $("#shield").addEventListener("click", () => act("play"));
   $("#shield").addEventListener("dblclick", () => act("full"));
   $("#tapPlay").addEventListener("click", () => { $("#tapPlay").classList.add("hidden"); if (player) player.playVideo(); });
@@ -518,7 +638,7 @@
     const q = state.terms && state.terms.length && state.mode === "receipts" ? " " + state.terms.join(" ") : "";
     return ("Receipt " + d + q + " " + ts(start)).replace(/[^\w ,.-]/g, "").replace(/\s+/g, " ").trim();
   }
-  // Records one moment. opts.autoClose closes the stage afterwards (search-and-clip flow).
+  // Records the branded frame for one moment. The editor stays open afterwards so you can trim and save again.
   async function recordClip(it, start, end, opts) {
     if (clipper.busy) { toast("Still recording the last clip"); return; }
     if (!(await arm())) return;
@@ -532,14 +652,14 @@
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     const stopped = new Promise((r) => { rec.onstop = r; });
     state.rec = true;
-    if (opts && opts.fresh) { state.queue = null; }
     let sawPlaying = false;
     state.hook = (d) => { if (d === 1) sawPlaying = true; };
-    play({ id: it.id, start: Math.max(0, start), end });
+    play({ id: it.id, start: Math.max(0, start), end }, true);
     st.classList.add("rec");
+    $("#recFlag").classList.remove("hidden");
     document.body.classList.add("rec");
-    const finish = (msg) => { clipper.busy = false; state.rec = false; state.hook = null; st.classList.remove("rec"); document.body.classList.remove("rec"); if (msg) toast(msg); };
-    try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement(st)); } catch (err) { log.push("crop failed " + err); }
+    const finish = (msg) => { $("#recFlag").classList.add("hidden"); clipper.busy = false; state.rec = false; state.hook = null; st.classList.remove("rec"); document.body.classList.remove("rec"); if (msg) toast(msg); };
+    try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement($("#frame"))); } catch (err) { log.push("crop failed " + err); }
     // play() already started the video; wait until it is actually playing, then record to the end.
     if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { finish("The video didn't start, clip not saved"); return; }
     rec.start(500);
@@ -552,7 +672,6 @@
     const ext = /mp4/.test(type) ? "mp4" : "webm";
     const blob = new Blob(chunks, { type });
     finish();
-    if (opts && opts.autoClose) closeStage();
     if (blob.size < 20000) { toast("Clip came out empty, try again"); return; }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -572,10 +691,11 @@
     if (!end || end <= start + 1) end = start + clipper.len;
     recordClip(it, start, Math.min(end, start + 180), {});
   }
-  // Search card Clip button: arm if needed, record sec-3 for the chosen length, save, close.
+  // Search card Clip button: open the editor on the moment (3s before the line, chosen length), ready to trim and save.
   function clipHit(h) {
+    state.queue = null;
     const start = Math.max(0, h.sec - 3);
-    recordClip({ id: h.v.id }, start, start + clipper.len, { autoClose: true, fresh: true });
+    play({ id: h.v.id, start, end: start + clipper.len });
   }
 
   $("#armBtn").addEventListener("click", () => { if (clipper.stream) disarm(); else arm(); });
