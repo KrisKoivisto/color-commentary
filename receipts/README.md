@@ -1,6 +1,6 @@
 # Receipts
 
-v2.0.1 · Dec 17, 2026 · CURRENT
+v2.0.2 · Dec 17, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
