@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.0.3 · Dec 17, 2026 · CURRENT
+// Receipts · Color Commentary. v2.1.0 · Dec 17, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -339,6 +339,9 @@
   }
 
   function play(item, keepWin) {
+    state.stopAt = null;
+    state.stopArmed = false;
+    state.stopFrom = (item.start || 0) - 1;
     state.item = item;
     state.clipIn = item.start || 0;
     state.clipOut = item.end || state.clipIn + clipper.len;
@@ -639,7 +642,7 @@
 
   // ---------- clipper: arm once, then every clip is one tap (records the branded stage in real time) ----------
   const REC_TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
-  const clipper = { stream: null, busy: false, keep: false, len: +localStorage.getItem("receipts.len") || 20 };
+  const clipper = { stream: null, busy: false, keep: false, dir: null, last: null, len: +localStorage.getItem("receipts.len") || 20 };
   function waitPlayer(match, ms) {
     return new Promise((resolve) => {
       const t = setTimeout(() => { state.hook = null; resolve(false); }, ms);
@@ -672,56 +675,154 @@
     const q = state.terms && state.terms.length && state.mode === "receipts" ? " " + state.terms.join(" ") : "";
     return ("Receipt " + d + q + " " + ts(start)).replace(/[^\w ,.-]/g, "").replace(/\s+/g, " ").trim();
   }
+  // Crops the shared tab down to #frame ourselves, so the file always matches the frame whatever the zoom or window size.
+  async function cropStream(stream, el) {
+    const vid = document.createElement("video");
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.srcObject = new MediaStream([stream.getVideoTracks()[0]]);
+    await vid.play();
+    for (let i = 0; i < 100 && !vid.videoWidth; i++) await new Promise((r) => setTimeout(r, 30));
+    if (!vid.videoWidth) throw new Error("no video from the shared tab");
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const r0 = el.getBoundingClientRect();
+    canvas.width = Math.min(1440, Math.round(r0.width * (vid.videoWidth / window.innerWidth))) & ~1;
+    canvas.height = Math.round((canvas.width * r0.height) / r0.width) & ~1;
+    const draw = () => {
+      const r = el.getBoundingClientRect(), k = vid.videoWidth / window.innerWidth;
+      ctx.drawImage(vid, r.left * k, r.top * k, r.width * k, r.height * k, 0, 0, canvas.width, canvas.height);
+    };
+    draw();
+    const timer = setInterval(draw, 33);
+    const out = canvas.captureStream(30);
+    stream.getAudioTracks().forEach((t) => out.addTrack(t));
+    return { stream: out, stop: () => { clearInterval(timer); out.getVideoTracks().forEach((t) => t.stop()); vid.srcObject = null; } };
+  }
+
   // Records the branded frame for one moment. The editor stays open afterwards so you can trim and save again.
   async function recordClip(it, start, end, opts) {
     if (clipper.busy) { toast("Still recording the last clip"); return; }
     if (!(await arm())) return;
     clipper.busy = true;
     const st = $("#stage");
-    const stream = clipper.stream;
-    const vt = stream.getVideoTracks()[0];
+    const frame = $("#frame");
     const mime = REC_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || "";
-    const rec = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: 6000000 }, mime ? { mimeType: mime } : {}));
-    const chunks = [];
-    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    const stopped = new Promise((r) => { rec.onstop = r; });
     state.rec = true;
-    let sawPlaying = false;
-    state.hook = (d) => { if (d === 1) sawPlaying = true; };
-    play({ id: it.id, start: Math.max(0, start), end }, true);
     st.classList.add("rec");
     $("#recFlag").classList.remove("hidden");
     document.body.classList.add("rec");
-    const finish = (msg) => { $("#recFlag").classList.add("hidden"); clipper.busy = false; state.rec = false; state.hook = null; st.classList.remove("rec"); document.body.classList.remove("rec"); if (msg) toast(msg); };
-    // Watchdog: whatever happens, the recorder stops a few seconds after the clip should have ended.
-    const guard = setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, (end - start + 40) * 1000);
-    try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement($("#frame"))); } catch (err) { log.push("crop failed " + err); }
-    // play() already started the video; wait until it is actually playing, then record to the end.
-    if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { clearTimeout(guard); finish(); note("The video didn't start, clip not saved. Try again.", true); if (!clipper.keep) disarm(); return; }
-    for (let i = 0; i < 50 && Math.abs((player.getCurrentTime() || 0) - start) > 3; i++) await new Promise((r) => setTimeout(r, 100));
+    let crop = null, guard = null, rec = null;
+    const finish = () => { clearTimeout(guard); if (crop) crop.stop(); state.recStop = null; $("#recFlag").classList.add("hidden"); clipper.busy = false; state.rec = false; state.hook = null; st.classList.remove("rec"); document.body.classList.remove("rec"); if (!clipper.keep) disarm(); };
+    const fail = (msg) => { finish(); note(msg, true); };
+    try {
+      crop = await cropStream(clipper.stream, frame);
+      rec = new MediaRecorder(crop.stream, Object.assign({ videoBitsPerSecond: 6000000 }, mime ? { mimeType: mime } : {}));
+    } catch (err) { log.push("crop failed " + err); fail("Couldn't read the shared tab. Stop sharing, then Save MP4 again."); return; }
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((r) => { rec.onstop = r; });
+    guard = setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, (end - start + 60) * 1000);
+    // Start the video 5s early. YouTube shows its pause/"More videos" overlay for the first few seconds after a load,
+    // so the recording only begins once the playhead reaches the start and the overlay is gone.
+    const lead = Math.max(0, start - 5);
+    let sawPlaying = false;
+    state.hook = (d) => { if (d === 1) sawPlaying = true; };
+    play({ id: it.id, start: lead, end }, true);
+    state.clipIn = start;
+    state.clipOut = end;
+    paintEditor();
+    if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { fail("The video didn't start, clip not saved. Try again."); return; }
+    // Wait for the real playhead: it must be seen between the lead-in and the start first (a stale reading from before the seek can't pass), then reach the start.
+    let early = start <= 0.5;
+    for (let i = 0; i < 900; i++) {
+      const t = player.getCurrentTime() || 0, ps = player.getPlayerState();
+      if (ps === 1 && t > lead - 1 && t < start - 0.3) early = true;
+      if (early && ps === 1 && t >= start - 0.05) break;
+      await new Promise((r) => setTimeout(r, 30));
+    }
     rec.start(500);
     state.recStop = () => { if (rec.state !== "inactive") rec.stop(); };
-    log.push("rec start " + rec.mimeType);
+    log.push("rec start " + rec.mimeType + " " + crop.stream.getVideoTracks()[0].getSettings().width);
     await waitPlayer((d) => d === 0, (end - start + 6) * 1000);
     if (rec.state !== "inactive") rec.stop();
     await stopped;
     const type = rec.mimeType || mime || "video/webm";
     const ext = /mp4/.test(type) ? "mp4" : "webm";
     const blob = new Blob(chunks, { type });
-    state.recStop = null;
     finish();
-    clearTimeout(guard);
-    if (!clipper.keep) disarm();
     if (blob.size < 20000) { note("Clip came out empty. Try again.", true); return; }
+    const name = clipName(it, start) + "." + ext;
+    await showSaved(new File([blob], name, { type }), ext);
+  }
+
+  // ---------- after saving: download, optional iCloud folder, share, preview ----------
+  function kv(mode, fn) {
+    return new Promise((resolve, reject) => {
+      const o = indexedDB.open("receipts", 1);
+      o.onupgradeneeded = () => o.result.createObjectStore("kv");
+      o.onerror = () => reject(o.error);
+      o.onsuccess = () => { const tx = o.result.transaction("kv", mode); const rq = fn(tx.objectStore("kv")); tx.oncomplete = () => resolve(rq && rq.result); tx.onerror = () => reject(tx.error); };
+    });
+  }
+  async function writeToDir(file, ask) {
+    const d = clipper.dir;
+    if (!d) return "none";
+    try {
+      let p = await d.queryPermission({ mode: "readwrite" });
+      if (p !== "granted" && ask) p = await d.requestPermission({ mode: "readwrite" });
+      if (p !== "granted") return "needs";
+      const fh = await d.getFileHandle(file.name, { create: true });
+      const w = await fh.createWritable();
+      await w.write(file);
+      await w.close();
+      return "ok";
+    } catch (e) { log.push("dir write " + e); return "err"; }
+  }
+  async function showSaved(file, ext) {
+    if (clipper.last) URL.revokeObjectURL(clipper.last.url);
+    const url = URL.createObjectURL(file);
+    clipper.last = { file, url, ext };
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = clipName(it, start) + "." + ext;
+    a.href = url;
+    a.download = file.name;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 120000);
-    note((ext === "mp4" ? "Saved to Downloads: " : "Saved as WebM (iPhone can't play it), in Downloads: ") + a.download);
+    const where = await writeToDir(file, false);
+    paintSaved(where);
+    toast("Saved: " + file.name, 8000);
   }
+  function paintSaved(where) {
+    const L = clipper.last, el = $("#saveMsg");
+    if (!L || !el) return;
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [L.file] }));
+    const dirName = clipper.dir ? esc(clipper.dir.name) : "";
+    let dirBtn = "";
+    if (!window.showDirectoryPicker) dirBtn = "";
+    else if (where === "ok") dirBtn = '<span class="sm-ok">Also in your folder: ' + dirName + "</span>";
+    else if (where === "needs") dirBtn = '<button data-sm="dir">Save to ' + dirName + "</button>";
+    else dirBtn = '<button data-sm="pick">Also save to an iCloud folder</button>';
+    el.className = "savemsg";
+    el.innerHTML = '<video src="' + L.url + '" controls muted playsinline preload="metadata"></video><div class="sm-body"><b>' + (L.ext === "mp4" ? "Saved to Downloads" : "Saved as WebM (iPhone can't play it)") + "</b><span>" + esc(L.file.name) + '</span><div class="sm-btns">' + dirBtn + (canShare ? '<button data-sm="share">Share</button>' : "") + '<button data-sm="again">Download again</button></div></div>';
+  }
+  $("#saveMsg").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-sm]");
+    const L = clipper.last;
+    if (!b || !L) return;
+    const k = b.dataset.sm;
+    if (k === "again") { const a = document.createElement("a"); a.href = L.url; a.download = L.file.name; document.body.appendChild(a); a.click(); a.remove(); }
+    else if (k === "share") { try { await navigator.share({ files: [L.file], title: L.file.name }); } catch (err) {} }
+    else if (k === "pick") {
+      try {
+        clipper.dir = await window.showDirectoryPicker({ id: "receipts-clips", mode: "readwrite" });
+        await kv("readwrite", (s) => s.put(clipper.dir, "dir"));
+      } catch (err) { return; }
+      paintSaved(await writeToDir(L.file, true));
+    } else if (k === "dir") paintSaved(await writeToDir(L.file, true));
+  });
+  kv("readonly", (s) => s.get("dir")).then((d) => { if (d) clipper.dir = d; }).catch(() => {});
+
   // Stage button / S key: save the marked range (In to Out), or 20s from the start.
   function saveClip() {
     const it = state.item;
