@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.0 · Dec 17, 2026 · CURRENT
+// Receipts · Color Commentary. v2.0.1 · Dec 17, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -606,7 +606,7 @@
 
   // ---------- clipper: arm once, then every clip is one tap (records the branded stage in real time) ----------
   const REC_TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
-  const clipper = { stream: null, busy: false, len: +localStorage.getItem("receipts.len") || 20 };
+  const clipper = { stream: null, busy: false, keep: false, len: +localStorage.getItem("receipts.len") || 20 };
   function waitPlayer(match, ms) {
     return new Promise((resolve) => {
       const t = setTimeout(() => { state.hook = null; resolve(false); }, ms);
@@ -619,7 +619,8 @@
     const on = !!clipper.stream;
     b.classList.toggle("on", on);
     b.textContent = on ? "Clipper armed" : "Arm clipper";
-    b.title = on ? "Every Clip button now saves in one tap. Click to disarm." : "Share this tab once (Chrome asks one time). After that every Clip is one tap.";
+    document.body.classList.toggle("sharing", on);
+    b.title = on ? "This tab is shared with Chrome (that is the recording dot on the tab). Click to stop sharing." : "Share this tab once. Save MP4 stays one tap until you stop sharing.";
   }
   async function arm() {
     if (clipper.stream && clipper.stream.getVideoTracks()[0].readyState === "live") return true;
@@ -659,12 +660,14 @@
     $("#recFlag").classList.remove("hidden");
     document.body.classList.add("rec");
     const finish = (msg) => { $("#recFlag").classList.add("hidden"); clipper.busy = false; state.rec = false; state.hook = null; st.classList.remove("rec"); document.body.classList.remove("rec"); if (msg) toast(msg); };
+    // Watchdog: whatever happens, the recorder stops a few seconds after the clip should have ended.
+    const guard = setTimeout(() => { if (rec.state !== "inactive") rec.stop(); }, (end - start + 40) * 1000);
     try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement($("#frame"))); } catch (err) { log.push("crop failed " + err); }
     // play() already started the video; wait until it is actually playing, then record to the end.
-    if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { finish("The video didn't start, clip not saved"); return; }
+    if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { clearTimeout(guard); finish("The video didn't start, clip not saved"); if (!clipper.keep) disarm(); return; }
     rec.start(500);
     log.push("rec start " + rec.mimeType);
-    await waitPlayer((d) => d === 0, (end - start + 8) * 1000);
+    await waitPlayer((d) => d === 0, (end - start + 6) * 1000);
     await new Promise((r) => setTimeout(r, 350));
     if (rec.state !== "inactive") rec.stop();
     await stopped;
@@ -672,6 +675,8 @@
     const ext = /mp4/.test(type) ? "mp4" : "webm";
     const blob = new Blob(chunks, { type });
     finish();
+    clearTimeout(guard);
+    if (!clipper.keep) disarm();
     if (blob.size < 20000) { toast("Clip came out empty, try again"); return; }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -698,7 +703,7 @@
     play({ id: h.v.id, start, end: start + clipper.len });
   }
 
-  $("#armBtn").addEventListener("click", () => { if (clipper.stream) disarm(); else arm(); });
+  $("#armBtn").addEventListener("click", () => { if (clipper.stream) { clipper.keep = false; disarm(); } else { clipper.keep = true; arm(); } });
   $("#lenSel").value = String(clipper.len);
   $("#lenSel").addEventListener("change", (e) => { clipper.len = +e.target.value; localStorage.setItem("receipts.len", clipper.len); });
   paintArm();
