@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.1.2 · Dec 17, 2026 · CURRENT
+// Receipts · Color Commentary. v2.2.0 · Dec 17, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -53,7 +53,11 @@
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function norm(s) { return s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  // The host is Kris. Auto-captions write "Chris" for him about 95% of the time. Real Chrises (Paul, Bosh, ...) stay.
+  const CHRISES = "Paul|Paul's|Pauls|Bosch|Bosh|Weber|Webber|Haynes|McGawan|Leak|Dunn|Finch|Jackson|Mullen|Mullin|Winky|Pan|Jones|Peterson|Patrick|Miles|Dudley|Rogers|Middleton|Melo|Herron|Childs|Boucher|Godwin|Evans|Brown|Cole|Johnson|Wood|Long|Duarte|Carrabba";
+  const KRIS_RE = new RegExp("\\bChris(?=([’']s)?\\b)(?!\\s+(?:" + CHRISES + ")\\b)", "g");
+  function fixKris(t) { return t.replace(KRIS_RE, "Kris"); }
+  function norm(s) { return s.toLowerCase().replace(/\bchris\b/g, "kris").replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim(); }
   function ts(sec) {
     sec = Math.max(0, Math.floor(sec));
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
@@ -105,6 +109,7 @@
     .then((r) => r.json())
     .then((data) => {
       state.videos = data.videos;
+      for (const v of data.videos) for (const x of v.l) x[1] = fixKris(x[1]);
       let secs = 0, oldest = "99999999", newest = "0";
       for (const v of data.videos) {
         v.n = v.l.map((x) => norm(x[1]));
@@ -385,6 +390,8 @@
     }
     $("#lower").classList.toggle("hidden", !v && !item.title && !item.channel);
     $("#cap").innerHTML = "";
+    applyFmt();
+    paintCaps();
     $("#stageCount").textContent = state.queue ? "RECEIPT " + (state.qi + 1) + " / " + state.queue.length : "";
     $("#nextBtn").classList.toggle("hidden", !state.queue);
     openStage();
@@ -442,7 +449,9 @@
     if (!player || !player.getCurrentTime || !state.item) return;
     const t = player.getCurrentTime() || 0;
     const v = state.byId.get(state.item.id);
-    if (v && v.l.length) {
+    const showCap = capsOn(state.item);
+    $("#cap").classList.toggle("hidden", !showCap);
+    if (v && v.l.length && showCap) {
       const i = lineAt(v, t + 0.3);
       const w = words();
       const a = i >= 0 ? v.l[i][1] : "";
@@ -453,6 +462,56 @@
     $("#clipInfo").textContent = ts(t);
     paintEditor(t);
   }
+
+  // ---------- captions, length and size options ----------
+  // Our captions are off by default for videos that already have captions burned into the picture (data field bc), so nothing doubles up.
+  function capMap() { return load("receipts.cap", {}); }
+  function capsOn(item) {
+    const v = item && state.byId.get(item.id);
+    if (!v || !v.l.length) return false;
+    const o = capMap()[item.id];
+    return o ? o === "on" : !v.bc;
+  }
+  function paintCaps() {
+    const b = $("#capBtn");
+    if (!b || !state.item) return;
+    const v = state.byId.get(state.item.id);
+    const o = capMap()[state.item.id];
+    b.disabled = !v || !v.l.length;
+    b.textContent = !v || !v.l.length ? "None for this video" : o ? (o === "on" ? "On" : "Off") : "Auto (" + (capsOn(state.item) ? "on" : "off, video has its own") + ")";
+    b.classList.toggle("on", capsOn(state.item));
+  }
+  function cycleCaps() {
+    const id = state.item.id, m = capMap();
+    m[id] = !m[id] ? "on" : m[id] === "on" ? "off" : "";
+    if (!m[id]) delete m[id];
+    save("receipts.cap", m);
+    paintCaps();
+  }
+  function setLen(n) {
+    clipper.len = n;
+    localStorage.setItem("receipts.len", n);
+    $("#lenSel").value = String(n);
+    let end = state.clipIn + n;
+    const d = dur();
+    if (d) end = Math.min(end, d);
+    state.clipOut = end;
+    paintEditor();
+  }
+  function applyFmt() {
+    const f = state.fmt || "wide";
+    const fr = $("#frame");
+    fr.classList.remove("fmt-square", "fmt-vertical");
+    if (f !== "wide") fr.classList.add("fmt-" + f);
+    document.querySelectorAll("#fmtSeg button").forEach((b) => b.classList.toggle("on", b.dataset.fmt === f));
+  }
+  state.fmt = localStorage.getItem("receipts.fmt") || "wide";
+  document.addEventListener("click", (e) => {
+    const l = e.target.closest("#lenSeg [data-len]");
+    if (l) { setLen(+l.dataset.len); return; }
+    const f = e.target.closest("#fmtSeg [data-fmt]");
+    if (f) { state.fmt = f.dataset.fmt; localStorage.setItem("receipts.fmt", state.fmt); applyFmt(); }
+  });
 
   // ---------- editor: timeline, nudges, transcript ----------
   function dur() { const v = state.byId.get(state.item && state.item.id); return v && v.s ? v.s : 0; }
@@ -483,6 +542,7 @@
     $("#inT").textContent = ts(state.clipIn);
     $("#outT").textContent = ts(state.clipOut);
     const len = Math.max(0, state.clipOut - state.clipIn);
+    document.querySelectorAll("#lenSeg button").forEach((b) => b.classList.toggle("on", Math.abs(len - +b.dataset.len) < 0.6));
     $("#lenOut").textContent = Math.floor(len / 60) + ":" + String(Math.round(len % 60)).padStart(2, "0");
     state.txEls.forEach((el, i) => {
       const v = state.byId.get(state.item.id);
@@ -607,6 +667,7 @@
       }
       case "cold": case "milk": case "called": stamp(a); break;
       case "save": saveClip(); break;
+      case "caps": cycleCaps(); break;
       case "next": next(); break;
       case "full": {
         const fr = $("#frame");
@@ -664,7 +725,8 @@
 
   // ---------- clipper: arm once, then every clip is one tap (records the branded stage in real time) ----------
   const REC_TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
-  const clipper = { stream: null, busy: false, keep: false, dir: null, last: null, len: +localStorage.getItem("receipts.len") || 20 };
+  const LENS = [10, 15, 30, 45, 60];
+  const clipper = { stream: null, busy: false, keep: false, dir: null, last: null, len: LENS.includes(+localStorage.getItem("receipts.len")) ? +localStorage.getItem("receipts.len") : 15 };
   function waitPlayer(match, ms) {
     return new Promise((resolve) => {
       const t = setTimeout(() => { state.hook = null; resolve(false); }, ms);
@@ -864,6 +926,7 @@
   $("#armBtn").addEventListener("click", () => { if (clipper.stream) { clipper.keep = false; disarm(); } else { clipper.keep = true; arm(); } });
   $("#lenSel").value = String(clipper.len);
   $("#lenSel").addEventListener("change", (e) => { clipper.len = +e.target.value; localStorage.setItem("receipts.len", clipper.len); });
+  applyFmt();
   paintArm();
 
   // ---------- start ----------

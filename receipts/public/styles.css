@@ -1,4 +1,4 @@
-/* Receipts · Color Commentary. v2.1.2 · Dec 17, 2026 · CURRENT
+/* Receipts · Color Commentary. v2.2.0 · Dec 17, 2026 · CURRENT
    Look and feel from the @ColorCommentaryPod channel: pure black and white, heavy condensed type, outlined word, greyscale faces. */
 :root {
   --bg: #000;
@@ -122,12 +122,12 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 28px 140px; }
 
 /* clip editor lightbox */
 .stage { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.88); backdrop-filter: blur(6px); overflow: auto; display: grid; place-items: start center; padding: 28px 20px; }
-.modal { width: min(1080px, 100%, max(640px, calc((100vh - 430px) * 16 / 9 + 36px))); background: #070707; border: 1px solid #333; border-radius: 18px; box-shadow: 0 30px 120px rgba(0,0,0,.95); padding: 12px 18px 18px; }
+.modal { width: min(1080px, 100%, max(640px, calc((100vh - 490px) * 16 / 9 + 36px))); background: #070707; border: 1px solid #333; border-radius: 18px; box-shadow: 0 30px 120px rgba(0,0,0,.95); padding: 12px 18px 18px; }
 .m-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .m-head b { font-family: var(--head); font-weight: 400; letter-spacing: .08em; font-size: 15px; color: var(--dim); }
 .recflag { background: #fff; color: #000; font-weight: 800; font-size: 11px; letter-spacing: .1em; border-radius: 999px; padding: 4px 12px; animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity: .35; } }
-.x { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #444; background: none; color: #fff; font-size: 22px; line-height: 1; }
+.x { margin-left: 0; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #444; background: none; color: #fff; font-size: 22px; line-height: 1; }
 .x:hover { background: #fff; color: #000; }
 
 /* the frame is what gets recorded */
@@ -246,3 +246,41 @@ body.sharing .arm { background: #fff; color: #000; }
 .ep-th .pl::after { content: ""; position: absolute; left: 12px; top: 8px; border-left: 11px solid #fff; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
 .ep-d { font-family: var(--head); font-size: 15px; letter-spacing: .03em; text-transform: uppercase; margin-top: 4px; }
 .ep-t { font-size: 12px; color: var(--dim); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
+
+/* v2.2: Create clip up top, length and size options above the frame */
+.mk { margin-left: auto; border: 0; background: #fff; color: #000; border-radius: 10px; padding: 9px 20px; font-family: var(--head); font-size: 17px; letter-spacing: .06em; text-transform: uppercase; }
+.mk:hover { background: #e6e6e6; }
+.optrow { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; margin: 0 0 12px; }
+.optrow .grp { gap: 8px; }
+.seg { display: flex; border: 1px solid #3a3a3a; border-radius: 9px; overflow: hidden; }
+.seg button { border: 0; border-right: 1px solid #3a3a3a; background: #141414; color: #fff; padding: 7px 13px; font-size: 13px; font-weight: 800; letter-spacing: .02em; border-radius: 0; }
+.seg button:last-child { border-right: 0; }
+.seg button:hover { background: #262626; }
+.seg button.on { background: #fff; color: #000; }
+.capbtn { border: 1px solid #3a3a3a; background: #141414; color: #fff; border-radius: 9px; padding: 7px 13px; font-size: 13px; font-weight: 800; }
+.capbtn.on { border-color: #fff; }
+.capbtn:disabled { opacity: .5; }
+.cap.hidden { display: none; }
+
+/* sizes: the frame itself changes, so the editor shows exactly what gets recorded */
+.frame { --fh: min(calc(100vh - 190px), 820px); }
+.frame.fmt-square, .frame.fmt-vertical { margin: 0 auto; max-width: 100%; grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.frame.fmt-square { width: min(100%, var(--fh)); aspect-ratio: 1 / 1; }
+.frame.fmt-vertical { width: min(100%, calc(var(--fh) * 9 / 16)); aspect-ratio: 9 / 16; }
+.fmt-square .player-wrap, .fmt-vertical .player-wrap { display: block; min-height: 0; position: relative; }
+.fmt-square .player-box, .fmt-vertical .player-box { position: absolute; inset: 0; width: auto; aspect-ratio: auto; container-type: size; }
+/* the video fills the area (cropped from the sides when the area is narrower than 16:9) */
+.frame.fmt-square .player-box iframe, .frame.fmt-vertical .player-box iframe,
+.frame.fmt-square .player-box > div:first-child, .frame.fmt-vertical .player-box > div:first-child { left: 50%; top: 50%; transform: translate(-50%, -50%); height: max(100cqh, 56.25cqw); width: max(177.78cqh, 100cqw); }
+.stage.vertical .frame.fmt-square .player-box iframe, .stage.vertical .frame.fmt-vertical .player-box iframe,
+.stage.vertical .frame.fmt-square .player-box > div:first-child, .stage.vertical .frame.fmt-vertical .player-box > div:first-child { height: max(100cqh, 177.78cqw); width: max(177.78cqh, 316.05cqw); }
+.fmt-square .stage-top, .fmt-vertical .stage-top { padding: 6px 10px; }
+.fmt-square .stage-brand .logo, .fmt-vertical .stage-brand .logo { width: 28px; height: 28px; }
+.fmt-square .stage-brand b, .fmt-square .stage-brand i, .fmt-vertical .stage-brand b, .fmt-vertical .stage-brand i { font-size: 17px; }
+.fmt-square .tag, .fmt-vertical .tag { font-size: 16px; padding: 6px 12px; }
+.fmt-square .when, .fmt-vertical .when { font-size: 19px; }
+.fmt-square .ep, .fmt-vertical .ep { font-size: 11px; white-space: normal; max-height: 2.6em; overflow: hidden; }
+.fmt-square .cap { font-size: 28px; min-height: 0; padding: 8px 14px 10px; }
+.fmt-vertical .cap { font-size: 30px; min-height: 0; padding: 10px 12px 14px; }
+.fmt-vertical .stamp { font-size: 44px; border-width: 5px; }
+.fmt-square .stamp { font-size: 56px; border-width: 6px; }
