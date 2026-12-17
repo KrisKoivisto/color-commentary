@@ -1,6 +1,6 @@
 # Receipts
 
-v2.1.0 · Dec 17, 2026 · CURRENT
+v2.1.1 · Dec 17, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
@@ -31,3 +31,5 @@ YouTube blocks caption downloads from cloud servers, so this runs on the Mac (a 
 3. Commit, then `python3 tools/deploy.py "data refresh"`.
 
 v2.1.0: recording no longer uses Region Capture. The page crops the shared tab to the frame itself (file always matches the frame, any zoom). The video starts 5 seconds early and recording begins at the start point, so YouTube's pause overlay never lands in a clip. After saving: a preview thumbnail, Download again, Share (when the browser supports sharing files), and an optional iCloud Drive folder (pick it once; Chrome asks permission again after a restart).
+
+v2.1.1: search takes OR. `"wimby" or "wemby"` or `wemby | wimby` searches every option and merges the results (the auto-captions spell Wemby as both).
