@@ -1,6 +1,6 @@
 # Receipts
 
-v1.3 · Dec 16, 2026 · CURRENT
+v1.4 · Dec 17, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
@@ -12,7 +12,7 @@ Cold-take chips with more than one word search the exact phrase.
 
 `?clip=VIDEOID,start,end` plays one moment once.
 
-Save MP4 (button or S): records the branded stage while the clip plays and downloads it. Chrome on a computer; pick "This tab" and tap Share once. No downloader involved.
+Clipper (v1.4): tap Arm clipper once per session (Chrome asks you to pick This tab and Share, one time). After that every Clip button on a search result plays the moment, records the branded stage in real time, saves an MP4 named like "Receipt Nov 10, 2026 on record 1533.mp4" and closes. Clip length is a dropdown (10 to 45 seconds). In the player, Save MP4 or S records the In to Out range. Chrome on a computer only. No downloader.
 
 Keys on air: Space play/pause, Left/Right 5 seconds, I/O set start/end, R add to reel, C/M/K stamps, N next, F full screen, Esc close.
 

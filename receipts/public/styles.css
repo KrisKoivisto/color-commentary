@@ -1,4 +1,4 @@
-/* Receipts · Color Commentary. v1.3 · Dec 16, 2026 · CURRENT */
+/* Receipts · Color Commentary. v1.4 · Dec 17, 2026 · CURRENT */
 :root {
   --bg: #0a0a0a;
   --panel: #141414;
@@ -173,3 +173,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 28px 140px; }
 .stage.rec .controls { display: none; }
 .stage.rec, .stage.rec .shield { cursor: none; }
 body.rec .toast { display: none !important; }
+
+.clipbar { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.clipbar + .ver { margin-left: 18px; }
+.arm { border: 2px solid var(--y); background: none; color: var(--y); border-radius: 999px; padding: 7px 16px; font-weight: 800; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.arm.on { background: var(--grn); border-color: var(--grn); color: #000; }
+.len { font-size: 11px; color: var(--dim); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.len select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-weight: 800; margin-left: 4px; }
+.btn.clip { background: var(--red); border-color: var(--red); color: #fff; }
