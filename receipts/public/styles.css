@@ -1,4 +1,4 @@
-/* Receipts · Color Commentary. v2.0 · Dec 17, 2026 · CURRENT
+/* Receipts · Color Commentary. v2.0.1 · Dec 17, 2026 · CURRENT
    Look and feel from the @ColorCommentaryPod channel: pure black and white, heavy condensed type, outlined word, greyscale faces. */
 :root {
   --bg: #000;
@@ -215,3 +215,6 @@ body.rec .toast { display: none !important; }
   #q { font-size: 18px; padding: 16px; }
   .modal { padding: 10px; }
 }
+
+/* tab is shared with Chrome */
+body.sharing .arm { background: #fff; color: #000; }
