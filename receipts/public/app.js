@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.0.2 · Dec 17, 2026 · CURRENT
+// Receipts · Color Commentary. v2.0.3 · Dec 17, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -367,6 +367,7 @@
     ensurePlayer().then((p) => {
       const opts = { videoId: item.id, startSeconds: item.start || 0 };
       state.stopAt = item.end || null;
+      state.stopArmed = false;
       state.stopFrom = (item.start || 0) - 1;
       p.loadVideoById(opts);
       clearTimeout(state.tapTimer);
@@ -399,7 +400,9 @@
     if (!state.stopAt || !player || !player.getCurrentTime || player.getPlayerState() !== 1) return;
     try { if (player.getVideoData().video_id !== state.item.id) return; } catch (e) { return; }
     const t = player.getCurrentTime();
-    if (t < state.stopAt - 0.04 || t <= state.stopFrom) return;
+    // Only count the end once we have seen the playhead inside the range. A stale reading from before a seek must never stop it early.
+    if (!state.stopArmed) { if (t > state.stopFrom && t < state.stopAt - 0.3) state.stopArmed = true; return; }
+    if (t < state.stopAt - 0.04) return;
     state.stopAt = null;
     if (state.recStop) state.recStop();
     player.pauseVideo();
@@ -567,6 +570,7 @@
       case "winr": setWin(state.winA + 30); paintEditor(t); break;
       case "preview": {
         state.stopAt = state.clipOut;
+        state.stopArmed = false;
         state.stopFrom = state.clipIn - 1;
         player.loadVideoById({ videoId: state.item.id, startSeconds: state.clipIn });
         break;
@@ -694,6 +698,7 @@
     try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement($("#frame"))); } catch (err) { log.push("crop failed " + err); }
     // play() already started the video; wait until it is actually playing, then record to the end.
     if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { clearTimeout(guard); finish(); note("The video didn't start, clip not saved. Try again.", true); if (!clipper.keep) disarm(); return; }
+    for (let i = 0; i < 50 && Math.abs((player.getCurrentTime() || 0) - start) > 3; i++) await new Promise((r) => setTimeout(r, 100));
     rec.start(500);
     state.recStop = () => { if (rec.state !== "inactive") rec.stop(); };
     log.push("rec start " + rec.mimeType);
