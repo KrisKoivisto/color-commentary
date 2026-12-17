@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v1.2 · Dec 16, 2026 · CURRENT
+// Receipts · Color Commentary. v1.3 · Dec 16, 2026 · CURRENT
 // Search everything said on the show, play the exact moment clean on air, build reels.
 (() => {
   "use strict";
@@ -288,7 +288,8 @@
       $("#tapPlay").classList.add("hidden");
       try { player.unloadModule("captions"); player.unloadModule("cc"); } catch (err) {}
     }
-    if (e.data === 0 && state.queue) {
+    if (state.hook) state.hook(e.data);
+    if (e.data === 0 && state.queue && !state.rec) {
       if (state.qi < state.queue.length - 1) next();
       else $("#stageCount").textContent = "END OF REEL";
     }
@@ -427,6 +428,7 @@
         break;
       }
       case "cold": case "milk": case "called": stamp(a); break;
+      case "save": saveClip(); break;
       case "next": next(); break;
       case "full": {
         const st = $("#stage");
@@ -475,10 +477,73 @@
       if (e.key === "/" && document.activeElement !== $("#q")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
       return;
     }
-    const map = { " ": "play", ArrowLeft: "back", ArrowRight: "fwd", Escape: "close", f: "full", n: "next", i: "in", o: "out", r: "add", c: "cold", m: "milk", k: "called" };
+    const map = { " ": "play", ArrowLeft: "back", ArrowRight: "fwd", Escape: "close", f: "full", n: "next", i: "in", o: "out", r: "add", c: "cold", m: "milk", k: "called", s: "save" };
     const a = map[e.key] || map[e.key.toLowerCase()];
     if (a) { e.preventDefault(); act(a); wake(); }
   });
+
+
+  // ---------- save clip: record the stage into an MP4 (no downloader, no server) ----------
+  const REC_TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
+  function waitPlayer(match, ms) {
+    return new Promise((resolve) => {
+      const t = setTimeout(() => { state.hook = null; resolve(false); }, ms);
+      state.hook = (d) => { if (match(d)) { clearTimeout(t); state.hook = null; resolve(true); } };
+    });
+  }
+  async function saveClip() {
+    const it = state.item;
+    if (!it || state.rec) return;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.MediaRecorder)) { toast("Saving a clip needs Chrome on a computer"); return; }
+    const start = Math.max(0, state.clipIn || 0);
+    let end = state.clipOut;
+    if (!end || end <= start + 1) end = start + 25;
+    end = Math.min(end, start + 180);
+    const mime = REC_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", systemAudio: "exclude" });
+    } catch (err) { toast("Clip not saved: pick This tab and tap Share"); return; }
+    const st = $("#stage");
+    const vt = stream.getVideoTracks()[0];
+    const stopTracks = () => stream.getTracks().forEach((t) => t.stop());
+    state.rec = true;
+    st.classList.add("rec");
+    document.body.classList.add("rec");
+    const done = (msg) => { state.rec = false; state.hook = null; st.classList.remove("rec"); document.body.classList.remove("rec"); stopTracks(); if (msg) toast(msg); };
+    try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement(st)); } catch (err) { log.push("crop failed " + err); }
+    const hasAudio = stream.getAudioTracks().length > 0;
+    const chunks = [];
+    const rec = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: 6000000 }, mime ? { mimeType: mime } : {}));
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((r) => { rec.onstop = r; });
+    const stopRec = () => { if (rec.state !== "inactive") rec.stop(); };
+    vt.addEventListener("ended", stopRec);
+    await ensurePlayer();
+    const playing = waitPlayer((d) => d === 1, 15000);
+    player.loadVideoById({ videoId: it.id, startSeconds: Math.max(0, start - 0.4), endSeconds: end });
+    if (!(await playing)) { done("The video didn't start, clip not saved"); return; }
+    rec.start(500);
+    log.push("rec start " + rec.mimeType);
+    const ended = waitPlayer((d) => d === 0, (end - start + 8) * 1000);
+    await ended;
+    await new Promise((r) => setTimeout(r, 350));
+    stopRec();
+    await stopped;
+    const type = rec.mimeType || mime || "video/webm";
+    const ext = /mp4/.test(type) ? "mp4" : "webm";
+    const blob = new Blob(chunks, { type });
+    done();
+    if (blob.size < 20000) { toast("Clip came out empty, try again"); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "receipt-" + it.id + "-" + Math.round(start) + "." + ext;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+    toast((ext === "mp4" ? "Saved " : "Saved WebM (iPhone can't play it, use Chrome on a Mac for MP4) ") + a.download + (hasAudio ? "" : " (no sound: tick Share tab audio)"));
+  }
 
   // ---------- start ----------
   renderChips();
