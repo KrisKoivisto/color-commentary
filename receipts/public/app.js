@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v1.3 · Dec 16, 2026 · CURRENT
+// Receipts · Color Commentary. v1.4 · Dec 17, 2026 · CURRENT
 // Search everything said on the show, play the exact moment clean on air, build reels.
 (() => {
   "use strict";
@@ -176,7 +176,7 @@
       const snippet = v.l.slice(Math.max(0, h.i - 1), h.i + 4).map((x) => x[1]).join(" ");
       html += '<div class="hit"><div class="date">' + fmtDate(v.d) + "<small>" + ago(v.d) + "</small></div>";
       html += '<div><div class="ttl">' + (v.short ? '<span class="short">SHORT</span>' : "") + esc(v.t) + '</div><div class="quote">' + highlight(snippet, w) + "</div></div>";
-      html += '<div class="acts"><button class="btn y" data-play="' + k + '">Play <span class="ts">' + ts(h.sec) + '</span></button><button class="btn" data-add="' + k + '">+ Reel</button><a class="btn ghost" href="https://youtu.be/' + v.id + "?t=" + Math.max(0, h.sec - 2) + '" target="_blank" rel="noopener">YouTube</a></div></div>';
+      html += '<div class="acts"><button class="btn y" data-play="' + k + '">Play <span class="ts">' + ts(h.sec) + '</span></button><button class="btn clip" data-clip="' + k + '">Clip</button><button class="btn" data-add="' + k + '">+ Reel</button><a class="btn ghost" href="https://youtu.be/' + v.id + "?t=" + Math.max(0, h.sec - 2) + '" target="_blank" rel="noopener">YouTube</a></div></div>';
     });
     if (hits.length > state.shown) html += '<button class="btn more" data-more="1">Show ' + Math.min(50, hits.length - state.shown) + " more</button>";
     box.innerHTML = html;
@@ -452,9 +452,10 @@
     run();
   });
   $("#results").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-play],[data-add],[data-sort],[data-more],[data-yt]");
+    const b = e.target.closest("[data-play],[data-add],[data-clip],[data-sort],[data-more],[data-yt]");
     if (!b) return;
-    if (b.dataset.play) openHit(state.view[+b.dataset.play]);
+    if (b.dataset.clip) clipHit(state.view[+b.dataset.clip]);
+    else if (b.dataset.play) openHit(state.view[+b.dataset.play]);
     else if (b.dataset.add) { const h = state.view[+b.dataset.add]; addBite({ id: h.v.id, start: Math.max(0, h.sec - 3), end: h.sec + 22 }); }
     else if (b.dataset.sort) { state.sort = b.dataset.sort; renderShow(); }
     else if (b.dataset.more) { state.shown += 50; renderShow(); }
@@ -483,67 +484,104 @@
   });
 
 
-  // ---------- save clip: record the stage into an MP4 (no downloader, no server) ----------
+  // ---------- clipper: arm once, then every clip is one tap (records the branded stage in real time) ----------
   const REC_TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
+  const clipper = { stream: null, busy: false, len: +localStorage.getItem("receipts.len") || 20 };
   function waitPlayer(match, ms) {
     return new Promise((resolve) => {
       const t = setTimeout(() => { state.hook = null; resolve(false); }, ms);
       state.hook = (d) => { if (match(d)) { clearTimeout(t); state.hook = null; resolve(true); } };
     });
   }
-  async function saveClip() {
-    const it = state.item;
-    if (!it || state.rec) return;
-    if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.MediaRecorder)) { toast("Saving a clip needs Chrome on a computer"); return; }
-    const start = Math.max(0, state.clipIn || 0);
-    let end = state.clipOut;
-    if (!end || end <= start + 1) end = start + 25;
-    end = Math.min(end, start + 180);
-    const mime = REC_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || "";
-    let stream;
+  function paintArm() {
+    const b = $("#armBtn");
+    if (!b) return;
+    const on = !!clipper.stream;
+    b.classList.toggle("on", on);
+    b.textContent = on ? "Clipper armed" : "Arm clipper";
+    b.title = on ? "Every Clip button now saves in one tap. Click to disarm." : "Share this tab once (Chrome asks one time). After that every Clip is one tap.";
+  }
+  async function arm() {
+    if (clipper.stream && clipper.stream.getVideoTracks()[0].readyState === "live") return true;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.MediaRecorder)) { toast("Clipping needs Chrome on a computer"); return false; }
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", systemAudio: "exclude" });
-    } catch (err) { toast("Clip not saved: pick This tab and tap Share"); return; }
+      clipper.stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", systemAudio: "exclude" });
+    } catch (err) { clipper.stream = null; paintArm(); toast("Pick This tab and tap Share once"); return false; }
+    clipper.stream.getVideoTracks()[0].addEventListener("ended", () => { clipper.stream = null; paintArm(); });
+    paintArm();
+    return true;
+  }
+  function disarm() { if (clipper.stream) clipper.stream.getTracks().forEach((t) => t.stop()); clipper.stream = null; paintArm(); }
+  function clipName(it, start) {
+    const v = state.byId.get(it.id);
+    const d = v ? fmtDate(v.d) : "clip";
+    const q = state.terms && state.terms.length && state.mode === "receipts" ? " " + state.terms.join(" ") : "";
+    return ("Receipt " + d + q + " " + ts(start)).replace(/[^\w ,.-]/g, "").replace(/\s+/g, " ").trim();
+  }
+  // Records one moment. opts.autoClose closes the stage afterwards (search-and-clip flow).
+  async function recordClip(it, start, end, opts) {
+    if (clipper.busy) { toast("Still recording the last clip"); return; }
+    if (!(await arm())) return;
+    clipper.busy = true;
     const st = $("#stage");
+    const stream = clipper.stream;
     const vt = stream.getVideoTracks()[0];
-    const stopTracks = () => stream.getTracks().forEach((t) => t.stop());
-    state.rec = true;
-    st.classList.add("rec");
-    document.body.classList.add("rec");
-    const done = (msg) => { state.rec = false; state.hook = null; st.classList.remove("rec"); document.body.classList.remove("rec"); stopTracks(); if (msg) toast(msg); };
-    try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement(st)); } catch (err) { log.push("crop failed " + err); }
-    const hasAudio = stream.getAudioTracks().length > 0;
-    const chunks = [];
+    const mime = REC_TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || "";
     const rec = new MediaRecorder(stream, Object.assign({ videoBitsPerSecond: 6000000 }, mime ? { mimeType: mime } : {}));
+    const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     const stopped = new Promise((r) => { rec.onstop = r; });
-    const stopRec = () => { if (rec.state !== "inactive") rec.stop(); };
-    vt.addEventListener("ended", stopRec);
-    await ensurePlayer();
-    const playing = waitPlayer((d) => d === 1, 15000);
-    player.loadVideoById({ videoId: it.id, startSeconds: Math.max(0, start - 0.4), endSeconds: end });
-    if (!(await playing)) { done("The video didn't start, clip not saved"); return; }
+    state.rec = true;
+    if (opts && opts.fresh) { state.queue = null; }
+    let sawPlaying = false;
+    state.hook = (d) => { if (d === 1) sawPlaying = true; };
+    play({ id: it.id, start: Math.max(0, start), end });
+    st.classList.add("rec");
+    document.body.classList.add("rec");
+    const finish = (msg) => { clipper.busy = false; state.rec = false; state.hook = null; st.classList.remove("rec"); document.body.classList.remove("rec"); if (msg) toast(msg); };
+    try { if (window.CropTarget && vt.cropTo) await vt.cropTo(await CropTarget.fromElement(st)); } catch (err) { log.push("crop failed " + err); }
+    // play() already started the video; wait until it is actually playing, then record to the end.
+    if (!sawPlaying && !(await waitPlayer((d) => d === 1, 30000))) { finish("The video didn't start, clip not saved"); return; }
     rec.start(500);
     log.push("rec start " + rec.mimeType);
-    const ended = waitPlayer((d) => d === 0, (end - start + 8) * 1000);
-    await ended;
+    await waitPlayer((d) => d === 0, (end - start + 8) * 1000);
     await new Promise((r) => setTimeout(r, 350));
-    stopRec();
+    if (rec.state !== "inactive") rec.stop();
     await stopped;
     const type = rec.mimeType || mime || "video/webm";
     const ext = /mp4/.test(type) ? "mp4" : "webm";
     const blob = new Blob(chunks, { type });
-    done();
+    finish();
+    if (opts && opts.autoClose) closeStage();
     if (blob.size < 20000) { toast("Clip came out empty, try again"); return; }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "receipt-" + it.id + "-" + Math.round(start) + "." + ext;
+    a.download = clipName(it, start) + "." + ext;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 120000);
-    toast((ext === "mp4" ? "Saved " : "Saved WebM (iPhone can't play it, use Chrome on a Mac for MP4) ") + a.download + (hasAudio ? "" : " (no sound: tick Share tab audio)"));
+    toast((ext === "mp4" ? "Saved: " : "Saved as WebM (iPhone can't play it): ") + a.download);
   }
+  // Stage button / S key: save the marked range (In to Out), or 20s from the start.
+  function saveClip() {
+    const it = state.item;
+    if (!it) return;
+    const start = Math.max(0, state.clipIn || 0);
+    let end = state.clipOut;
+    if (!end || end <= start + 1) end = start + clipper.len;
+    recordClip(it, start, Math.min(end, start + 180), {});
+  }
+  // Search card Clip button: arm if needed, record sec-3 for the chosen length, save, close.
+  function clipHit(h) {
+    const start = Math.max(0, h.sec - 3);
+    recordClip({ id: h.v.id }, start, start + clipper.len, { autoClose: true, fresh: true });
+  }
+
+  $("#armBtn").addEventListener("click", () => { if (clipper.stream) disarm(); else arm(); });
+  $("#lenSel").value = String(clipper.len);
+  $("#lenSel").addEventListener("change", (e) => { clipper.len = +e.target.value; localStorage.setItem("receipts.len", clipper.len); });
+  paintArm();
 
   // ---------- start ----------
   renderChips();
