@@ -23,7 +23,7 @@
     <button data-mode="yt" role="tab">YouTube</button>
   </nav>
   <div class="clipbar"><button class="arm" id="armBtn" type="button">Arm clipper</button><label class="len">Clip length <select id="lenSel"><option value="10">10s</option><option value="15">15s</option><option value="30">30s</option><option value="45">45s</option><option value="60">60s</option></select></label></div>
-  <div class="ver" title="Version">v2.3.0 · Dec 18, 2026 · CURRENT</div>
+  <div class="ver" title="Version">v2.4.0 · Dec 18, 2026 · CURRENT</div>
 </header>
 
 <main>
@@ -69,13 +69,18 @@
       <div class="grp hidden" id="fitGrp"><span>Video</span><div class="seg" id="fitSeg"><button data-fit="fit" title="Whole video, bars top and bottom">Fit</button><button data-fit="fill" title="Crop the video to fill the frame">Fill</button></div></div>
       <div class="grp"><span>Captions</span><button class="capbtn" id="capBtn" data-act="caps" title="Our captions. Auto hides them when the video already has captions burned in."></button></div>
     </div>
+    <div class="optrow hidden" id="textRow">
+      <div class="grp"><span>Tag</span><select id="tagSel"><option value="receipts">We got receipts</option><option value="cold">Ice cold</option><option value="aged">This didn't age well</option><option value="clip">In this clip</option><option value="custom">Custom...</option></select><input id="tagCustom" class="hidden" maxlength="28" placeholder="Your tag" autocomplete="off"></div>
+      <div class="grp grow"><span>Topic</span><input id="topicIn" maxlength="90" placeholder="Topic of the clip" autocomplete="off" title="Leave empty to use the episode chapter"></div>
+      <div class="grp"><span>Handle</span><input id="handleIn" maxlength="30" autocomplete="off" title="Shown at the bottom next to the YouTube and TikTok logos"></div>
+    </div>
     <div class="frame" id="frame">
       <div class="stage-top">
         <div class="stage-brand"><img class="logo" src="img/logo.png" alt=""><b>COLOR COMMENTARY</b><i>RECEIPTS</i></div>
         <div class="stage-count" id="stageCount"></div>
       </div>
       <div class="player-wrap">
-        <div class="player-box"><div id="player"></div><div class="fillpanel fp-top" id="fpTop"><i class="fp-lab" id="fpLab">IN THIS CLIP</i><b class="fp-head" id="fpHead"></b><span class="fp-at" id="fpAt"></span></div><div class="fillpanel fp-bot" id="fpBot"><div class="fp-ep" id="fpEp"></div><div class="fp-brand"><img class="logo" src="img/logo.png" alt=""><b>WE KEEP THE</b><i>RECEIPTS</i></div><div class="fp-hosts">JD &middot; KRIS &middot; BIG JUNE</div><div class="fp-yt">YOUTUBE @COLORCOMMENTARYPOD</div></div><div class="shield" id="shield"></div><div class="stamp" id="stamp"></div><div class="blocked hidden" id="blocked"></div><button class="tap hidden" id="tapPlay">Tap to play</button></div>
+        <div class="player-box"><div id="player"></div><div class="fillpanel fp-top" id="fpTop"><i class="fp-lab" id="fpLab"></i><b class="fp-head" id="fpHead"></b><div class="fp-ep" id="fpEp"></div><div class="fp-at" id="fpAt"></div></div><div class="fillpanel fp-bot" id="fpBot"><div class="fp-sub">WATCH THE FULL EPISODE</div><div class="fp-soc"><svg viewBox="0 0 24 24" aria-label="YouTube"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg><svg viewBox="0 0 24 24" aria-label="TikTok"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg><b id="fpHandle"></b></div></div><div class="shield" id="shield"></div><div class="stamp" id="stamp"></div><div class="blocked hidden" id="blocked"></div><button class="tap hidden" id="tapPlay">Tap to play</button></div>
       </div>
       <div class="lower" id="lower">
         <div class="tag" id="tag">RECEIPT</div>
