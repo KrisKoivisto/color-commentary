@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.2.1 · Dec 18, 2026 · CURRENT
+// Receipts · Color Commentary. v2.3.0 · Dec 18, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -391,6 +391,7 @@
     $("#lower").classList.toggle("hidden", !v && !item.title && !item.channel);
     $("#cap").innerHTML = "";
     applyFmt();
+    paintInfo();
     paintCaps();
     $("#stageCount").textContent = state.queue ? "RECEIPT " + (state.qi + 1) + " / " + state.queue.length : "";
     $("#nextBtn").classList.toggle("hidden", !state.queue);
@@ -498,6 +499,34 @@
     state.clipOut = end;
     paintEditor();
   }
+  // chapters come from the video description ("12:41 Topic title")
+  function chapters(v) {
+    if (v._ch) return v._ch;
+    const out = [];
+    String(v.desc || "").split("\n").forEach((ln) => {
+      const m = ln.match(/^\s*(?:(\d+):)?(\d{1,2}):(\d{2})\s+(.+?)\s*$/);
+      if (m) out.push({ s: (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3], t: m[4] });
+    });
+    v._ch = out.length >= 2 ? out : [];
+    return v._ch;
+  }
+  function paintInfo() {
+    if (!state.item) return;
+    const v = state.byId.get(state.item.id);
+    $("#fpTop").classList.toggle("hidden", !v);
+    $("#fpBot").classList.toggle("hidden", !v);
+    if (!v) return;
+    let cur = null;
+    chapters(v).forEach((c) => { if (c.s <= state.clipIn + 1) cur = c; });
+    const key = v.id + "|" + (cur ? cur.s : "-") + "|" + Math.floor(state.clipIn);
+    if (state.infoKey === key) return;
+    state.infoKey = key;
+    $("#fpHead").textContent = cur ? cur.t : v.t;
+    $("#fpLab").textContent = cur ? "IN THIS CLIP" : "FROM THE EPISODE";
+    $("#fpAt").textContent = "AT " + ts(state.clipIn) + " IN THE EPISODE";
+    $("#fpEp").textContent = cur ? v.t : "";
+    $("#fpEp").classList.toggle("hidden", !cur);
+  }
   function applyFmt() {
     const f = state.fmt || "wide";
     const fr = $("#frame");
@@ -532,6 +561,7 @@
   function pct(x) { return Math.max(0, Math.min(100, ((x - state.winA) / (state.winB - state.winA)) * 100)); }
   function paintEditor(t) {
     if (!state.item) return;
+    paintInfo();
     if (t != null && !state.dragging && !state.rec && (t > state.winB || t < state.winA - 1)) setWin(Math.max(0, t - 10));
     const a = pct(state.clipIn), b = pct(state.clipOut);
     $("#tlSel").style.left = a + "%";
