@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.2.0 · Dec 17, 2026 · CURRENT
+// Receipts · Color Commentary. v2.2.1 · Dec 18, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -503,14 +503,20 @@
     const fr = $("#frame");
     fr.classList.remove("fmt-square", "fmt-vertical");
     if (f !== "wide") fr.classList.add("fmt-" + f);
+    fr.classList.toggle("fill", f !== "wide" && state.fit === "fill");
+    $("#fitGrp").classList.toggle("hidden", f === "wide");
+    document.querySelectorAll("#fitSeg button").forEach((b) => b.classList.toggle("on", b.dataset.fit === (state.fit || "fit")));
     document.querySelectorAll("#fmtSeg button").forEach((b) => b.classList.toggle("on", b.dataset.fmt === f));
   }
   state.fmt = localStorage.getItem("receipts.fmt") || "wide";
+  state.fit = localStorage.getItem("receipts.fit") || "fit";
   document.addEventListener("click", (e) => {
     const l = e.target.closest("#lenSeg [data-len]");
     if (l) { setLen(+l.dataset.len); return; }
     const f = e.target.closest("#fmtSeg [data-fmt]");
     if (f) { state.fmt = f.dataset.fmt; localStorage.setItem("receipts.fmt", state.fmt); applyFmt(); }
+    const ft = e.target.closest("#fitSeg [data-fit]");
+    if (ft) { state.fit = ft.dataset.fit; localStorage.setItem("receipts.fit", state.fit); applyFmt(); }
   });
 
   // ---------- editor: timeline, nudges, transcript ----------
