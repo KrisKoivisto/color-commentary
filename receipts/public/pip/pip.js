@@ -12,7 +12,7 @@
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function norm(s) { return s.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function norm(s) { return s.toLowerCase().replace(/\bchris\b/g, "kris").replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim(); }
   function ts(sec) {
     sec = Math.max(0, Math.floor(sec || 0));
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
@@ -39,8 +39,10 @@
     }
     return out + esc(text.slice(last));
   }
-  // the auto-captions hear Kris as Chris. His name is Kris, always.
-  function kfix(s) { return String(s == null ? "" : s).replace(/\bChris\b/g, "Kris"); }
+  // The host is Kris. Auto-captions write "Chris" for him about 95% of the time. Real Chrises (Paul, Bosh, ...) stay. Same rule as Receipts.
+  const CHRISES = "Paul|Paul's|Pauls|Bosch|Bosh|Weber|Webber|Haynes|McGawan|Leak|Dunn|Finch|Jackson|Mullen|Mullin|Winky|Pan|Jones|Peterson|Patrick|Miles|Dudley|Rogers|Middleton|Melo|Herron|Childs|Boucher|Godwin|Evans|Brown|Cole|Johnson|Wood|Long|Duarte|Carrabba";
+  const KRIS_RE = new RegExp("\\bChris(?=([\u2019']s)?\\b)(?!\\s+(?:" + CHRISES + ")\\b)", "g");
+  function kfix(s) { return String(s == null ? "" : s).replace(KRIS_RE, "Kris"); }
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function parseYouTube(q) {
     const m = q.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/) || (/^[\w-]{11}$/.test(q.trim()) ? [0, q.trim()] : null);
@@ -317,7 +319,7 @@
     let data = null;
     function getLines(id) {
       if (!data) data = fetch("../data/transcripts.json").then((r) => r.json()).catch(() => ({ videos: [] }));
-      return data.then((d) => { const v = d.videos.find((x) => x.id === id); return v ? v.l : null; });
+      return data.then((d) => { const v = d.videos.find((x) => x.id === id); return v && !v.bc ? v.l : null; });
     }
     rend = createRenderer($("#stageFrame"), {
       live: true, getSrc, getLines,
@@ -413,6 +415,7 @@
     videos = d.videos;
     let secs = 0, oldest = "99999999", newest = "0";
     for (const v of videos) {
+      for (const x of v.l) x[1] = kfix(x[1]);
       v.n = v.l.map((x) => norm(x[1]));
       v.nt = norm(v.t + " " + (v.desc || ""));
       byId.set(v.id, v);
@@ -423,7 +426,7 @@
 
   const local = createRenderer($("#frame"), {
     live: true, getSrc: srcUrl,
-    getLines: (id) => ready.then(() => (byId.get(id) || {}).l || null),
+    getLines: (id) => ready.then(() => { const v = byId.get(id); return v && !v.bc ? v.l : null; }),
     onStatus: (s) => gotStatus(s),
     onError: (m) => toast(m, 4000),
   });

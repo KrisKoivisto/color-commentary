@@ -21,6 +21,8 @@ Keys (only when the BOX window has focus, plain letters and arrows): 1-4 pads, S
 
 Box ratios: 16:9, 4:3, 1:1, 9:16, 21:9. Snap resizes the box window to the exact ratio. Guides draws the frame edge so you can see the bounds while placing the window; turn off before air.
 
+Names: the auto-captions write Kris as Chris. The box uses the same rule as Receipts (Chris Paul, Chris Bosh and the other real Chrises stay), and searching Kris finds both spellings. Videos with captions burned into the picture (`bc` in the data) get no caption overlay from the box, so nothing doubles.
+
 ## Files
 - `public/pip/index.html`, `pip.css`, `pip.js`: the app (static)
 - Reuses `public/data/transcripts.json`, `public/img/logo.png` and the `/api/yt` function from Receipts.
