@@ -1,6 +1,6 @@
 # Receipts
 
-v2.2.1 · Dec 18, 2026 · CURRENT
+v2.3.0 · Dec 18, 2026 · CURRENT
 
 Color Commentary's on-air search. Live at https://receipts.kriskoivisto.com (Netlify site `receipts-kk`).
 
@@ -37,3 +37,4 @@ v2.1.1: search takes OR. `"wimby" or "wemby"` or `wemby | wimby` searches every 
 v2.2.0: Create clip button in the editor header. Length presets (10, 15, 30, 45, 60 s) and a Size switch (Wide 16:9, Square 1:1, Vertical 9:16) sit above the frame; the frame itself changes, so what you see is what gets recorded. Captions: our captions are off by default for videos that already have captions burned in (`bc` in the data: every Short, and everything from Apr 6, 2024 except six uploads; tools/build_data.py keeps the rule). Captions button cycles Auto, On, Off per video. The host is spelled Kris in captions and search ("Chris" still works as a search; Chris Paul and other real Chrises stay).
 
 v2.2.1: Square and Vertical fit the whole video with bars top and bottom (no zoom). A Video switch (Fit / Fill) crops to fill when you want that.
+v2.3.0: in Square and Vertical (Fit) the bars above and below the video are now branded panels: the chapter title for that moment (or the episode title) up top, the episode, hosts and handle below.

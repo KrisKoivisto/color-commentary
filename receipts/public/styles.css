@@ -1,4 +1,4 @@
-/* Receipts · Color Commentary. v2.2.1 · Dec 18, 2026 · CURRENT
+/* Receipts · Color Commentary. v2.3.0 · Dec 18, 2026 · CURRENT
    Look and feel from the @ColorCommentaryPod channel: pure black and white, heavy condensed type, outlined word, greyscale faces. */
 :root {
   --bg: #000;
@@ -288,3 +288,29 @@ body.sharing .arm { background: #fff; color: #000; }
 .fmt-vertical .cap { font-size: 30px; min-height: 0; padding: 10px 12px 14px; }
 .fmt-vertical .stamp { font-size: 44px; border-width: 5px; }
 .fmt-square .stamp { font-size: 56px; border-width: 6px; }
+
+/* v2.3.0: branded panels fill the bars above and below the video in Square and Vertical (Fit) */
+.fillpanel { display: none; position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; container-type: size; flex-direction: column; align-items: center; justify-content: center; text-align: center; text-transform: uppercase; font-family: var(--head); padding: 0 6cqw; box-sizing: border-box; overflow: hidden; }
+.frame.fmt-square:not(.fill) .fillpanel, .frame.fmt-vertical:not(.fill) .fillpanel { display: flex; }
+.frame.fmt-square:not(.fill) .fillpanel.hidden, .frame.fmt-vertical:not(.fill) .fillpanel.hidden { display: none; }
+.fp-top, .fp-bot { height: calc((100cqh - min(100cqh, 56.25cqw)) / 2); }
+.stage.vertical .fp-top, .stage.vertical .fp-bot { height: calc((100cqh - min(100cqh, 177.78cqw)) / 2); }
+.fp-top { top: 0; gap: 2.2cqh; background: linear-gradient(#000, #0b0b0b); }
+.fp-bot { bottom: 0; gap: 3cqh; background: linear-gradient(#0b0b0b, #000); border-top: 0; }
+.fp-lab { font-style: normal; background: #fff; color: #000; font-size: min(3.4cqw, 11cqh); letter-spacing: .12em; padding: .25em .9em; border-radius: 999px; line-height: 1.2; }
+.fp-head { font-weight: 400; font-size: min(8.2cqw, 22cqh); line-height: 1.04; letter-spacing: .01em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; max-width: 100%; }
+.fp-at { font-size: min(3cqw, 10cqh); letter-spacing: .1em; color: #9a9a9a; }
+.fp-ep { font-size: min(4cqw, 12cqh); line-height: 1.15; letter-spacing: .04em; color: #cfcfcf; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 100%; }
+.fp-brand { display: flex; align-items: center; justify-content: center; gap: 2cqw; }
+.fp-brand .logo { width: min(11cqw, 24cqh); height: min(11cqw, 24cqh); }
+.fp-brand b { font-weight: 400; font-size: min(6.4cqw, 17cqh); letter-spacing: .02em; line-height: 1; }
+.fp-brand i { font-style: normal; font-size: min(6.4cqw, 17cqh); letter-spacing: .06em; line-height: 1; color: transparent; -webkit-text-stroke: 1.4px #fff; }
+.fp-hosts { font-size: min(3.6cqw, 11cqh); letter-spacing: .22em; color: #fff; }
+.fp-yt { font-size: min(2.6cqw, 8cqh); letter-spacing: .14em; color: #8a8a8a; }
+/* square bars are short: keep only the headline on top and the brand line below */
+.fmt-square .fp-at, .fmt-square .fp-ep, .fmt-square .fp-yt, .fmt-square .fp-lab { display: none; }
+.fmt-square .fp-head { -webkit-line-clamp: 2; font-size: min(5.6cqw, 40cqh); }
+.fmt-square .fp-brand b, .fmt-square .fp-brand i { font-size: min(4.4cqw, 34cqh); }
+.fmt-square .fp-brand .logo { width: min(7cqw, 44cqh); height: min(7cqw, 44cqh); }
+.fmt-square .fp-hosts { font-size: min(2.6cqw, 22cqh); }
+.frame.fmt-vertical:not(.fill) .ep { display: none; }
