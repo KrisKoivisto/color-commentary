@@ -1,4 +1,4 @@
-// Receipts · Color Commentary. v2.3.0 · Dec 18, 2026 · CURRENT
+// Receipts · Color Commentary. v2.4.0 · Dec 18, 2026 · CURRENT
 // Search everything said on the show, open the moment in a lightbox editor, trim it, save it as an MP4, build reels.
 (() => {
   "use strict";
@@ -369,6 +369,7 @@
     state.stopArmed = false;
     state.stopFrom = (item.start || 0) - 1;
     state.item = item;
+    if (!keepWin) state.topic = null;
     state.clipIn = item.start || 0;
     state.clipOut = item.end || state.clipIn + clipper.len;
     if (!keepWin) setWin(Math.max(0, state.clipIn - 30));
@@ -510,6 +511,13 @@
     v._ch = out.length >= 2 ? out : [];
     return v._ch;
   }
+  const TAGS = { receipts: "WE GOT RECEIPTS", cold: "ICE COLD", aged: "THIS DIDN'T AGE WELL", clip: "IN THIS CLIP" };
+  function tagText() {
+    const k = localStorage.getItem("receipts.tag") || "receipts";
+    if (k === "custom") return (localStorage.getItem("receipts.tagText") || "").trim() || TAGS.receipts;
+    return TAGS[k] || TAGS.receipts;
+  }
+  function handleText() { return (localStorage.getItem("receipts.handle") || "@ColorCommentaryPod").trim(); }
   function paintInfo() {
     if (!state.item) return;
     const v = state.byId.get(state.item.id);
@@ -518,14 +526,34 @@
     if (!v) return;
     let cur = null;
     chapters(v).forEach((c) => { if (c.s <= state.clipIn + 1) cur = c; });
-    const key = v.id + "|" + (cur ? cur.s : "-") + "|" + Math.floor(state.clipIn);
-    if (state.infoKey === key) return;
-    state.infoKey = key;
-    $("#fpHead").textContent = cur ? cur.t : v.t;
-    $("#fpLab").textContent = cur ? "IN THIS CLIP" : "FROM THE EPISODE";
-    $("#fpAt").textContent = "AT " + ts(state.clipIn) + " IN THE EPISODE";
-    $("#fpEp").textContent = cur ? v.t : "";
-    $("#fpEp").classList.toggle("hidden", !cur);
+    const auto = cur ? cur.t : v.t;
+    const head = state.topic != null ? state.topic : auto;
+    const tag = tagText(), handle = handleText(), at = "AT " + ts(state.clipIn) + " IN THE EPISODE";
+    const key = [v.id, head, cur ? 1 : 0, tag, handle, at].join("|");
+    if (state.infoKey !== key) {
+      state.infoKey = key;
+      $("#fpLab").textContent = tag;
+      $("#fpHead").textContent = head;
+      $("#fpHead").dataset.n = head.length > 75 ? "s" : head.length > 45 ? "m" : "l";
+      $("#fpEp").textContent = cur ? v.t : "";
+      $("#fpEp").classList.toggle("hidden", !cur);
+      $("#fpAt").textContent = at;
+      $("#fpHandle").textContent = handle;
+    }
+    if (state.topic == null && document.activeElement !== $("#topicIn")) $("#topicIn").value = auto;
+  }
+  function initInfoControls() {
+    const sel = $("#tagSel"), cu = $("#tagCustom"), tp = $("#topicIn"), hd = $("#handleIn");
+    sel.value = localStorage.getItem("receipts.tag") || "receipts";
+    cu.value = localStorage.getItem("receipts.tagText") || "";
+    hd.value = handleText();
+    const showCu = () => cu.classList.toggle("hidden", sel.value !== "custom");
+    showCu();
+    sel.addEventListener("change", () => { localStorage.setItem("receipts.tag", sel.value); showCu(); if (sel.value === "custom") cu.focus(); paintInfo(); });
+    cu.addEventListener("input", () => { localStorage.setItem("receipts.tagText", cu.value); paintInfo(); });
+    hd.addEventListener("input", () => { localStorage.setItem("receipts.handle", hd.value); paintInfo(); });
+    tp.addEventListener("input", () => { state.topic = tp.value.trim() ? tp.value : null; paintInfo(); });
+    tp.addEventListener("blur", () => { if (!tp.value.trim()) { state.topic = null; paintInfo(); } });
   }
   function applyFmt() {
     const f = state.fmt || "wide";
@@ -534,6 +562,7 @@
     if (f !== "wide") fr.classList.add("fmt-" + f);
     fr.classList.toggle("fill", f !== "wide" && state.fit === "fill");
     $("#fitGrp").classList.toggle("hidden", f === "wide");
+    $("#textRow").classList.toggle("hidden", f === "wide" || state.fit === "fill");
     document.querySelectorAll("#fitSeg button").forEach((b) => b.classList.toggle("on", b.dataset.fit === (state.fit || "fit")));
     document.querySelectorAll("#fmtSeg button").forEach((b) => b.classList.toggle("on", b.dataset.fmt === f));
   }
@@ -749,6 +778,10 @@
 
   document.addEventListener("keydown", (e) => {
     const onStage = !$("#stage").classList.contains("hidden");
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || "")) {
+      if (e.key === "Escape" || (e.key === "Enter" && e.target.tagName === "INPUT")) e.target.blur();
+      if (e.target.id !== "q") return;
+    }
     if (!onStage) {
       if (e.key === "/" && document.activeElement !== $("#q")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
       return;
@@ -962,6 +995,7 @@
   $("#armBtn").addEventListener("click", () => { if (clipper.stream) { clipper.keep = false; disarm(); } else { clipper.keep = true; arm(); } });
   $("#lenSel").value = String(clipper.len);
   $("#lenSel").addEventListener("change", (e) => { clipper.len = +e.target.value; localStorage.setItem("receipts.len", clipper.len); });
+  initInfoControls();
   applyFmt();
   paintArm();
 
